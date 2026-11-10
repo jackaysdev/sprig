@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light only">
+<title>sign in</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  a.button:hover { background: #c8e5d2 !important; border-radius: 999px; }
+  @media (max-width: 520px) { .card { padding: 26px 22px !important; } }
+</style>
+</head>
+<!-- the aura is a soft extra where an inbox allows it; everywhere else it's a plain, very pale green -->
+<body style="margin:0; padding:0; background:#faf8fd;">
+<!-- preview text shown in the inbox list -->
+<div style="display:none; max-height:0; overflow:hidden; opacity:0;">your one-time link to sign in to sprig.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#faf8fd" style="background-color:#faf8fd; background-image:radial-gradient(90% 60% at 95% 0%, rgba(190,175,250,0.25), rgba(190,175,250,0) 80%), radial-gradient(80% 60% at 0% 15%, rgba(253,205,175,0.22), rgba(253,205,175,0) 80%);">
+  <tr>
+    <td align="center" style="padding:40px 16px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:480px;">
+        <tr>
+          <td align="center" style="padding:0 4px 18px;">
+            <img src="https://sprig-list.vercel.app/email-logo.png" width="44" height="44" alt="" style="display:block; margin:0 auto; border:0;">
+            <span style="font-family:Nunito,-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif; font-weight:700; font-size:20px; color:#3d5248;">sprig</span>
+          </td>
+        </tr>
+        <tr>
+          <td class="card" bgcolor="#ffffff" style="background:#ffffff; border-radius:24px; box-shadow:0 10px 32px rgba(60,125,92,0.12); padding:32px 30px; font-family:Nunito,-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif; font-size:16px; line-height:1.5; color:#3d5248;">
+                  <h1 style="margin:0 0 14px; font-size:26px; line-height:1.2; font-weight:700; letter-spacing:-0.01em; color:#3d5248;">sign in</h1>
+                  <p style="margin:0 0 14px;">{{ if .Data.name }}hi {{ .Data.name }},{{ else }}hi,{{ end }}</p>
+                  <p style="margin:0 0 14px;">tap below to sign in to sprig. the link works once and expires soon.</p>
+                  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:22px 0;">
+                    <tr>
+                      <td align="center" bgcolor="#d8eddf" style="background:#d8eddf; border-radius:999px;">
+                        <a class="button" href="{{ .ConfirmationURL }}" style="display:block; padding:15px 24px; font-family:Nunito,-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif; font-size:16px; font-weight:600; color:#3d5248; text-decoration:none; border-radius:999px;">sign in</a>
+                      </td>
+                    </tr>
+                  </table>
+                  <p style="margin:0; font-size:13px; color:#5f6f67;">didn't try to sign in? you can ignore this email.</p>
+          </td>
+        </tr>
+        <tr>
+          <td align="center" style="padding:22px 8px 0; font-family:Nunito,-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif; font-size:12px; line-height:1.6; color:#5f6f67;">
+            you're getting this because a sign-in was requested for this address.<br>
+            grown by <a href="https://jmarie-dev-ochre.vercel.app" style="color:#4a7d62; font-weight:700; text-decoration:none;">jmarie.dev</a>
+          </td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+</table>
+</body>
+</html>
