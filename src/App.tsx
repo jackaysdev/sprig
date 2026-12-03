@@ -382,7 +382,6 @@ function TodoApp({ userId, email, name }: { userId: string; email: string; name:
       ) : (
         <>
           <Credit />
-          {!inMacApp && onMac && <DownloadPullout />}
           <AppMenu onDump={() => setDumpOpen(true)} onAccount={() => setSheet({ type: "account" })} />
           <BrainDump userId={userId} open={dumpOpen} onClose={() => setDumpOpen(false)} />
         </>
@@ -1517,54 +1516,6 @@ function Credit() {
     <a className="credit" href={PORTFOLIO_URL} target="_blank" rel="noopener noreferrer">
       <LeafMark size={15} /> grown by <strong>jackays.dev</strong>
     </a>
-  );
-}
-
-// The Mac app is attached to the latest GitHub release, so new versions keep this link.
-const RELEASES = "https://github.com/jackaysdev/sprig-apps/releases/latest/download";
-
-const onMac = /Macintosh/.test(navigator.userAgent);
-
-/** In a Mac's browser: a small "get the app" tab on the right edge that slides out the Mac download. */
-function DownloadPullout() {
-  const [open, setOpen] = useState(false);
-  const panel = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
-    const onClick = (e: MouseEvent) => {
-      if (panel.current && !panel.current.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener("keydown", onKey);
-    document.addEventListener("mousedown", onClick);
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.removeEventListener("mousedown", onClick);
-    };
-  }, [open]);
-
-  return (
-    <div className={`pullout${open ? " is-open" : ""}`} ref={panel}>
-      <button className="pullout__tab" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-controls="pullout-panel">
-        <LeafMark size={16} />
-        <span>get the app</span>
-      </button>
-      <div className="pullout__panel" id="pullout-panel" role="region" aria-label="download sprig" {...(!open && { inert: "" })}>
-        <div className="pullout__head">
-          <h2 className="pullout__title">sprig for mac</h2>
-          <button className="pullout__close" onClick={() => setOpen(false)} aria-label="close">
-            <XIcon />
-          </button>
-        </div>
-        <p className="pullout__lead">same list, synced everywhere. sign in with your sprig account.</p>
-        <p className="pullout__detail">app, menu bar list and desktop widget. macOS 26 or newer.</p>
-        <a className="text-btn pullout__get" href={`${RELEASES}/sprig-mac.zip`} download>
-          download <span className="pullout__size">2 MB</span>
-        </a>
-        <p className="pullout__note">unzip, drag sprig to applications, then right click and open the first time.</p>
-      </div>
-    </div>
   );
 }
 
