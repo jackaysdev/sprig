@@ -4,12 +4,15 @@ import { isConfigured, supabase } from "./supabase";
 import { demoLoading, isDemo, useDailyTime, useTodos, type TodoStore } from "./useTodos";
 import { BrainDump } from "./BrainDump";
 import { calm, EASE, ended } from "./motion";
+import { setSoundOn, soundOn, tick } from "./sound";
 import { inMacApp, isEmbed, isSubscribed, needsHomeScreen, pushSupported, reminderLabel, shortTime, subscribe, toLocalInput, unsubscribe } from "./push";
-import { sortTodos, TINT_NAMES, TINTS, type Section, type Todo } from "./types";
+import { dayFromNow, daysBetween, isLater, isOverdue, localDay, sortTodos, TINT_NAMES, TINTS, type Section, type Todo } from "./types";
 
 // Set up front so the sign-in screen is compact in an embed too.
 document.documentElement.classList.toggle("is-embed", isEmbed);
 document.documentElement.classList.toggle("in-mac-app", inMacApp);
+// The aura shifts a little with the season (northern hemisphere): fresh in spring, bright in summer, warm in fall, cool in winter.
+document.documentElement.dataset.season = ["winter", "spring", "summer", "fall"][Math.floor(((new Date().getMonth() + 1) % 12) / 3)];
 
 // ---------- motion
 
@@ -236,7 +239,7 @@ function SignIn() {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />
-          <button type="button" className="text-btn" aria-pressed={showPassword} onClick={() => setShowPassword((v) => !v)}>
+          <button type="button" className="text-btn text-btn--link" aria-pressed={showPassword} onClick={() => setShowPassword((v) => !v)}>
             {showPassword ? "hide" : "show"}
           </button>
         </div>
@@ -245,7 +248,7 @@ function SignIn() {
         <button className="primary" disabled={busy}>
           {busy ? "one sec…" : creating ? "create my account" : "sign in"}
         </button>
-        <button type="button" className="text-btn" onClick={() => switchTo(creating ? "in" : "up")}>
+        <button type="button" className="text-btn text-btn--link" onClick={() => switchTo(creating ? "in" : "up")}>
           {creating ? "have an account? sign in" : "new here? create an account"}
         </button>
         {!isEmbed && <Credit />}
@@ -258,6 +261,7 @@ function SignIn() {
 
 type SheetState =
   | { type: "todo"; id: string }
+  | { type: "when"; id: string }
   | { type: "section"; id: string; isNew?: boolean }
   | { type: "daily" }
   | { type: "account" }
@@ -274,6 +278,11 @@ function TodoApp({ userId, email, name }: { userId: string; email: string; name:
   const [filter, setFilter] = useState("all");
   const remaining = store.todos.filter((t) => !t.is_done).length;
   const weekday = useWeekday();
+  const doneToday = useMemo(() => {
+    const today = new Date().toDateString();
+    return store.todos.filter((t) => t.is_done && t.completed_at && new Date(t.completed_at).toDateString() === today).length;
+    // weekday changes at midnight, so the count starts over with the day
+  }, [store.todos, weekday]);
 
   useEffect(() => {
     document.title = name ? `sprig · ${name}'s to dos` : "sprig";
@@ -292,7 +301,7 @@ function TodoApp({ userId, email, name }: { userId: string; email: string; name:
     <main className="page">
       {!isEmbed && (
         <header className="header">
-          <Brand />
+          <Brand grown={doneToday} />
           <h1 className="title">
             <NameInput name={name} />
             {"'s to dos"}
@@ -334,6 +343,7 @@ function TodoApp({ userId, email, name }: { userId: string; email: string; name:
           {showToday && (
             <div className="lists__column">
               <TodayCard store={store} dailyTime={daily.available ? daily.time : undefined} open={setSheet} />
+              {store.hasTodayOn && <FutureCard store={store} open={setSheet} />}
             </div>
           )}
           {shownSections.length > 0 && (
@@ -361,6 +371,7 @@ function TodoApp({ userId, email, name }: { userId: string; email: string; name:
       ) : (
         <>
           <Credit />
+          {!inMacApp && onMac && <DownloadPullout />}
           <AppMenu onDump={() => setDumpOpen(true)} onAccount={() => setSheet({ type: "account" })} />
           <BrainDump userId={userId} open={dumpOpen} onClose={() => setDumpOpen(false)} />
         </>
@@ -423,14 +434,29 @@ function AppMenu({ onDump, onAccount }: { onDump: () => void; onAccount: () => v
 
 function TodayCard({ store, dailyTime, open }: { store: TodoStore; dailyTime: string | null | undefined; open: OpenSheet }) {
   // Today's to dos from every section: open priority ones, other open ones, then done.
+  const today = localDay();
+  const sectionOrder = useMemo(() => new Map(store.sections.map((s, i) => [s.id, i])), [store.sections]);
+  // Open to dos put in today on an earlier day get their own spot at the top.
+  const overdue = useMemo(
+    () =>
+      store.todos
+        .filter((t) => isOverdue(t, today) && sectionOrder.has(t.section_id))
+        .sort((a, b) => (a.today_on! < b.today_on! ? -1 : a.today_on! > b.today_on! ? 1 : a.position - b.position)),
+    [store.todos, sectionOrder, today],
+  );
+  // Saved for tomorrow: shown quietly at the bottom until their day comes. Further out lives in the future card.
+  const tomorrow = dayFromNow(1);
+  const later = useMemo(
+    () => store.todos.filter((t) => t.is_today && t.today_on === tomorrow && sectionOrder.has(t.section_id)).sort((a, b) => a.position - b.position),
+    [store.todos, sectionOrder, tomorrow],
+  );
   const entries = useMemo(() => {
-    const sectionOrder = new Map(store.sections.map((s, i) => [s.id, i]));
     const list = store.todos
-      .filter((t) => t.is_today && sectionOrder.has(t.section_id))
+      .filter((t) => t.is_today && !isOverdue(t, today) && !isLater(t, today) && sectionOrder.has(t.section_id))
       .sort((a, b) => sectionOrder.get(a.section_id)! - sectionOrder.get(b.section_id)! || a.position - b.position);
     const undone = list.filter((t) => !t.is_done);
     return [...undone.filter((t) => t.is_priority), ...undone.filter((t) => !t.is_priority), ...list.filter((t) => t.is_done)];
-  }, [store.todos, store.sections]);
+  }, [store.todos, sectionOrder, today]);
 
   const date = new Date()
     .toLocaleDateString(undefined, { month: "short", day: "numeric" })
@@ -439,6 +465,7 @@ function TodayCard({ store, dailyTime, open }: { store: TodoStore; dailyTime: st
   const [adding, setAdding] = useState(false);
   const card = useRef<HTMLElement>(null);
   useListMotion(card);
+  const allDone = entries.length > 0 && entries.every((t) => t.is_done) && overdue.length === 0;
 
   return (
     <section className="card card--today" ref={card}>
@@ -460,7 +487,19 @@ function TodayCard({ store, dailyTime, open }: { store: TodoStore; dailyTime: st
         <AddButton label="add something for today" onClick={() => setAdding(true)} />
       </div>
 
-      {entries.length === 0 && !adding && <p className="muted card__empty">nothing for today yet. add one here, or turn on today in a to do's options.</p>}
+      {overdue.length > 0 && (
+        <div className="overdue">
+          <p className="overdue__label">from earlier</p>
+          {overdue.map((todo) => {
+            const section = store.sections.find((s) => s.id === todo.section_id)!;
+            return <TaskRow key={todo.id} todo={todo} section={section} store={store} open={open} inToday overdueOn={todo.today_on!} />;
+          })}
+        </div>
+      )}
+
+      {entries.length === 0 && overdue.length === 0 && !adding && <p className="muted card__empty">nothing for today yet. add one here, or turn on today in a to do's options.</p>}
+
+      {allDone && !adding && <TodayClear />}
 
       {entries.map((todo) => {
         const section = store.sections.find((s) => s.id === todo.section_id)!;
@@ -468,6 +507,43 @@ function TodayCard({ store, dailyTime, open }: { store: TodoStore; dailyTime: st
       })}
 
       {adding && <TodayAdd store={store} onClose={() => setAdding(false)} />}
+
+      {later.length > 0 && (
+        <div className="later">
+          <p className="overdue__label">tomorrow</p>
+          {later.map((todo) => {
+            const section = store.sections.find((s) => s.id === todo.section_id)!;
+            return <TaskRow key={todo.id} todo={todo} section={section} store={store} open={open} inToday saved />;
+          })}
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** To dos saved for a day after tomorrow, soonest first. Each joins tomorrow, then today, by itself. */
+function FutureCard({ store, open }: { store: TodoStore; open: OpenSheet }) {
+  const tomorrow = dayFromNow(1);
+  const entries = store.todos
+    .filter((t) => isLater(t) && t.today_on! > tomorrow && store.sections.some((s) => s.id === t.section_id))
+    .sort((a, b) => a.today_on!.localeCompare(b.today_on!) || a.position - b.position);
+  const [adding, setAdding] = useState(false);
+  const card = useRef<HTMLElement>(null);
+  useListMotion(card);
+
+  return (
+    <section className="card" ref={card}>
+      <div className="card__head">
+        <CalendarIcon size={22} />
+        <h2 className="card__title">future</h2>
+        <span className="muted card__count">{entries.filter((t) => !t.is_done).length || ""}</span>
+        <AddButton label="add something for a future day" onClick={() => setAdding(true)} />
+      </div>
+      {entries.length === 0 && !adding && <p className="muted card__empty">nothing coming up. save something for later and it moves into today on its day.</p>}
+      {entries.map((todo) => (
+        <TaskRow key={todo.id} todo={todo} section={store.sections.find((s) => s.id === todo.section_id)!} store={store} open={open} inToday saved savedFor={todo.today_on!} />
+      ))}
+      {adding && <TodayAdd future store={store} onClose={() => setAdding(false)} />}
     </section>
   );
 }
@@ -498,7 +574,7 @@ function SectionCard({
   return (
     <section
       className={`card${drag.draggingId === section.id ? " is-dragging" : ""}`}
-      style={{ "--tint": TINTS[section.tint], "--order": order } as CSSProperties}
+      style={{ "--tint": TINTS[section.tint], "--order": order, "--from": order % 2 ? 1 : -1 } as CSSProperties}
       ref={(el) => {
         card.current = el;
         dragRef(el);
@@ -700,7 +776,28 @@ type SectionDrag = ReturnType<typeof useSectionDrag>;
 
 // ---------- rows
 
-function TaskRow({ todo, section, store, open, inToday = false }: { todo: Todo; section: Section; store: TodoStore; open: OpenSheet; inToday?: boolean }) {
+function TaskRow({
+  todo,
+  section,
+  store,
+  open,
+  inToday = false,
+  overdueOn,
+  saved = false,
+  savedFor,
+}: {
+  todo: Todo;
+  section: Section;
+  store: TodoStore;
+  open: OpenSheet;
+  inToday?: boolean;
+  /** For overdue rows in today: the day it was put in today. */
+  overdueOn?: string;
+  /** Saved for a later day. */
+  saved?: boolean;
+  /** For rows in the future card: the day it's saved for. */
+  savedFor?: string;
+}) {
   const [bursts, setBursts] = useState(0);
   const rowEl = useRef<HTMLDivElement>(null);
 
@@ -714,6 +811,7 @@ function TaskRow({ todo, section, store, open, inToday = false }: { todo: Todo; 
 
   function toggleDone() {
     if (!todo.is_done) {
+      tick();
       setBursts((n) => n + 1);
       navigator.vibrate?.(12);
     }
@@ -721,11 +819,12 @@ function TaskRow({ todo, section, store, open, inToday = false }: { todo: Todo; 
   }
 
   // In today the sun is implied, so only the flag shows at rest there.
-  const showSun = todo.is_today && !inToday;
+  const inTodayNow = todo.is_today && !isLater(todo);
+  const showSun = inTodayNow && !inToday;
   const upcoming = !!todo.remind_at && Date.parse(todo.remind_at) > Date.now();
 
   return (
-    <div className={`row${todo.is_done ? " is-done" : ""}`} data-row={todo.id} ref={rowEl}>
+    <div className={`row${todo.is_done ? " is-done" : ""}${(overdueOn || saved) && !todo.is_done ? " row--later" : ""}`} data-row={todo.id} ref={rowEl}>
       <button className="check" key={bursts} onClick={toggleDone} aria-label={todo.is_done ? "mark not done" : "mark done"}>
         <span className={`check__dot${bursts ? " pop" : ""}`}>{todo.is_done && <CheckIcon />}</span>
         {bursts > 0 && <Confetti />}
@@ -736,7 +835,46 @@ function TaskRow({ todo, section, store, open, inToday = false }: { todo: Todo; 
           {todo.title}
         </button>
 
-        {todo.is_done ? (
+        {overdueOn && !todo.is_done ? (
+          /* Overdue: when it was from, with today or not today. After a few days it asks whether it's still wanted. */
+          daysBetween(overdueOn, localDay()) >= 3 ? (
+            <div className="row__overdue">
+              <span className="row__from">still want this?</span>
+              <button className="text-btn row__bring" onClick={() => store.updateTodo(todo.id, { today_on: localDay() })} aria-label={`keep ${todo.title}, move it to today`}>
+                keep
+              </button>
+              <button className="text-btn row__bring row__bring--quiet" onClick={() => open({ type: "when", id: todo.id })} aria-label={`move ${todo.title} to a later day`}>
+                later
+              </button>
+              <button className="text-btn row__bring row__bring--quiet" onClick={remove} aria-label={`let go of ${todo.title}`}>
+                let go
+              </button>
+            </div>
+          ) : (
+            <div className="row__overdue">
+              <span className="row__from">{dayLabel(overdueOn)}</span>
+              <button className="text-btn row__bring" onClick={() => store.updateTodo(todo.id, { today_on: localDay() })} aria-label={`move ${todo.title} to today`}>
+                to today
+              </button>
+              <button className="text-btn row__bring row__bring--quiet" onClick={() => open({ type: "when", id: todo.id })} aria-label={`move ${todo.title} to a later day`}>
+                later
+              </button>
+              <button className="text-btn row__bring row__bring--quiet" onClick={() => store.updateTodo(todo.id, { is_today: false })} aria-label={`take ${todo.title} out of today`}>
+                not today
+              </button>
+            </div>
+          )
+        ) : saved && !todo.is_done ? (
+          <div className="row__overdue">
+            {savedFor && <span className="row__from row__from--future">{dayLabel(savedFor)}</span>}
+            <button className="text-btn row__bring" onClick={() => store.updateTodo(todo.id, { today_on: localDay() })} aria-label={`move ${todo.title} to today`}>
+              to today
+            </button>
+            <button className="text-btn row__bring row__bring--quiet" onClick={() => open({ type: "when", id: todo.id })} aria-label={`change the day for ${todo.title}`}>
+              change day
+            </button>
+          </div>
+        ) : todo.is_done ? (
           /* Checked-off to dos clear themselves after a day; the trash removes one for good right away. */
           <button className="row__btn row__trash" onClick={remove} title="delete for good" aria-label="delete for good">
             <TrashIcon />
@@ -751,6 +889,7 @@ function TaskRow({ todo, section, store, open, inToday = false }: { todo: Todo; 
                 </span>
               )}
               {todo.is_priority && <FlagIcon filled />}
+              {isLater(todo) && <span className="row__remind">{dayLabel(todo.today_on!)}</span>}
               {showSun && <SunIcon filled />}
             </div>
             <div className="row__actions">
@@ -767,12 +906,17 @@ function TaskRow({ todo, section, store, open, inToday = false }: { todo: Todo; 
               </button>
               <button
                 className="row__btn"
-                onClick={() => store.updateTodo(todo.id, { is_today: !todo.is_today })}
-                title={todo.is_today ? "remove from today" : "add to today"}
-                aria-label={todo.is_today ? "remove from today" : "add to today"}
+                onClick={() => store.updateTodo(todo.id, { is_today: !inTodayNow })}
+                title={inTodayNow ? "remove from today" : "add to today"}
+                aria-label={inTodayNow ? "remove from today" : "add to today"}
               >
-                <SunIcon filled={todo.is_today} />
+                <SunIcon filled={inTodayNow} />
               </button>
+              {store.hasTodayOn && (
+                <button className="row__btn" onClick={() => open({ type: "when", id: todo.id })} title="move to a later day" aria-label="move to a later day">
+                  <CalendarIcon />
+                </button>
+              )}
               <button className="row__btn" onClick={remove} title="delete to do" aria-label="delete to do">
                 <XIcon />
               </button>
@@ -780,10 +924,29 @@ function TaskRow({ todo, section, store, open, inToday = false }: { todo: Todo; 
           </div>
         )}
 
-        {inToday && <span className="aura-dot aura-dot--small" role="img" aria-label={section.title} title={section.title} style={{ "--tint": TINTS[section.tint] } as CSSProperties} />}
+        {/* on a phone there's no hover, so today's rows keep the calendar out */}
+        {inToday && !todo.is_done && !overdueOn && !saved && store.hasTodayOn && (
+          <button className="row__btn row__when" onClick={() => open({ type: "when", id: todo.id })} aria-label={`move ${todo.title} to a later day`}>
+            <CalendarIcon />
+          </button>
+        )}
+
+        {inToday && (
+          <span className="row__section" title={section.title} style={{ "--tint": TINTS[section.tint] } as CSSProperties}>
+            {section.title}
+          </span>
+        )}
       </div>
     </div>
   );
+}
+
+/** "yesterday", "tomorrow", or a short date like "nov 14", for a YYYY-MM-DD day. */
+function dayLabel(day: string) {
+  if (day === dayFromNow(-1)) return "yesterday";
+  if (day === dayFromNow(1)) return "tomorrow";
+  const [y, m, d] = day.split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString(undefined, { month: "short", day: "numeric" }).toLowerCase();
 }
 
 // ---------- sheets: the panels that slide up from the bottom
@@ -804,6 +967,10 @@ function ActiveSheet({
   if (sheet?.type === "todo") {
     const todo = store.todos.find((t) => t.id === sheet.id);
     return todo ? <TodoSheet todo={todo} store={store} close={close} /> : null;
+  }
+  if (sheet?.type === "when") {
+    const todo = store.todos.find((t) => t.id === sheet.id);
+    return todo ? <WhenSheet todo={todo} store={store} close={close} /> : null;
   }
   if (sheet?.type === "section") {
     const section = store.sections.find((s) => s.id === sheet.id);
@@ -892,6 +1059,69 @@ function Switch({ on, label, onChange, disabled }: { on: boolean; label: string;
 }
 
 /** A to do's options: its name, priority, today, a reminder in this device's time, and delete. */
+/** Which day a to do is for, in words. */
+function whenLabel(todo: Todo) {
+  if (!todo.is_today) return "no day set";
+  if (isLater(todo)) return `saved for ${dayLabel(todo.today_on!)}`;
+  return isOverdue(todo) ? `from ${dayLabel(todo.today_on!)}` : "in today";
+}
+
+/** One tap moves a to do to today, a later day, or no day. */
+function WhenPicks({ todo, store, onPicked }: { todo: Todo; store: TodoStore; onPicked?: () => void }) {
+  const day = !todo.is_today ? null : isOverdue(todo) ? "earlier" : isLater(todo) ? todo.today_on! : localDay();
+  const picks = [
+    { label: "today", day: localDay() },
+    { label: "tomorrow", day: dayFromNow(1) },
+    { label: "next week", day: dayFromNow(7) },
+    { label: "in a month", day: dayFromNow(30) },
+    { label: "no day", day: null },
+  ];
+  return (
+    <>
+      <div className="picks">
+        {picks.map((p) => (
+          <button
+            key={p.label}
+            type="button"
+            className={`pick${p.day === day ? " is-on" : ""}`}
+            aria-pressed={p.day === day}
+            onClick={() => {
+              if (p.day) store.saveForDay(todo.id, p.day);
+              else store.updateTodo(todo.id, { is_today: false });
+              onPicked?.();
+            }}
+          >
+            {p.label}
+          </button>
+        ))}
+      </div>
+      <label className="time-label">
+        or pick a day
+        <input
+          type="date"
+          className="time-input"
+          min={localDay()}
+          value={isLater(todo) ? todo.today_on! : ""}
+          onChange={(e) => e.target.value >= localDay() && store.saveForDay(todo.id, e.target.value)}
+        />
+      </label>
+    </>
+  );
+}
+
+/** Just the day choices, opened from a row's calendar button. Closes once you pick one. */
+function WhenSheet({ todo, store, close }: { todo: Todo; store: TodoStore; close: () => void }) {
+  const leave = useRef(async () => close());
+  return (
+    <Sheet title="move to" close={close} leaveRef={leave}>
+      <div className="group group--pad">
+        <p className="sheet__status">{todo.title}</p>
+        <WhenPicks todo={todo} store={store} onPicked={() => void leave.current()} />
+      </div>
+    </Sheet>
+  );
+}
+
 function TodoSheet({ todo, store, close }: { todo: Todo; store: TodoStore; close: () => void }) {
   const [draft, setDraft] = useState(toLocalInput(todo.remind_at));
   const leave = useRef(async () => close());
@@ -930,11 +1160,19 @@ function TodoSheet({ todo, store, close }: { todo: Todo; store: TodoStore; close
           <span>priority</span>
           <Switch on={todo.is_priority} label="priority" onChange={() => store.updateTodo(todo.id, { is_priority: !todo.is_priority })} />
         </div>
-        <div className="group__row">
-          <span>show in today</span>
-          <Switch on={todo.is_today} label="show in today" onChange={() => store.updateTodo(todo.id, { is_today: !todo.is_today })} />
-        </div>
+        {!store.hasTodayOn && (
+          <div className="group__row">
+            <span>show in today</span>
+            <Switch on={todo.is_today} label="show in today" onChange={() => store.updateTodo(todo.id, { is_today: !todo.is_today })} />
+          </div>
+        )}
       </div>
+      {store.hasTodayOn && (
+        <div className="group group--pad">
+          <p className="sheet__status">{whenLabel(todo)}</p>
+          <WhenPicks todo={todo} store={store} />
+        </div>
+      )}
       <div className="group group--pad">
         <p className="sheet__status">{upcoming ? `reminder set for ${reminderLabel(todo.remind_at!)}` : "no reminder set"}</p>
         <div className="picks">
@@ -1093,9 +1331,29 @@ function AccountSheet({ email, close }: { email: string; close: () => void }) {
           <span className="muted group__value">{email}</span>
         </div>
         <NotifyRow />
+        <SoundRow />
       </div>
       <button className="group group__action group__action--danger" onClick={signOut}>sign out</button>
     </Sheet>
+  );
+}
+
+/** A soft tick when checking things off, remembered on this device. */
+function SoundRow() {
+  const [on, setOn] = useState(soundOn);
+  return (
+    <div className="group__row">
+      <span>sound when checking off</span>
+      <Switch
+        on={on}
+        label="sound when checking off"
+        onChange={() => {
+          setSoundOn(!on);
+          setOn(!on);
+          if (!on) tick();
+        }}
+      />
+    </div>
   );
 }
 
@@ -1143,17 +1401,19 @@ function NotifyRow() {
 // ---------- adding
 
 /**
- * Adding straight to today: type the to do, then pick which section it belongs to.
+ * Adding straight to today (or, from the future card, to a later day): type the to do, then pick which section it belongs to.
  * The section chips appear as you type; Return adds it only when there's a single section.
  */
-function TodayAdd({ store, onClose }: { store: TodoStore; onClose: () => void }) {
+function TodayAdd({ store, onClose, future = false }: { store: TodoStore; onClose: () => void; future?: boolean }) {
   const [draft, setDraft] = useState("");
+  const [day, setDay] = useState(() => dayFromNow(7));
+  const prompt = future ? "add something for later" : "add something for today";
   const [nudge, setNudge] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const typing = draft.trim().length > 0;
 
   function add(sectionId: string) {
-    store.addTodo(sectionId, draft, true);
+    store.addTodo(sectionId, draft, true, future && day > localDay() ? day : localDay());
     setDraft("");
     inputRef.current?.focus();
   }
@@ -1172,8 +1432,8 @@ function TodayAdd({ store, onClose }: { store: TodoStore; onClose: () => void })
           ref={inputRef}
           className="add__input"
           value={draft}
-          placeholder="add something for today"
-          aria-label="add something for today"
+          placeholder={prompt}
+          aria-label={prompt}
           enterKeyHint="next"
           autoFocus
           onChange={(e) => setDraft(e.target.value.toLowerCase())}
@@ -1183,6 +1443,12 @@ function TodayAdd({ store, onClose }: { store: TodoStore; onClose: () => void })
       </form>
       {typing && (
         <div className="add__pick" key={nudge} data-nudge={nudge > 0 || undefined}>
+          {future && (
+            <label className="add__day">
+              <span className="muted">which day?</span>
+              <input type="date" className="time-input time-input--small" min={dayFromNow(1)} value={day} onChange={(e) => e.target.value && setDay(e.target.value)} />
+            </label>
+          )}
           <span className="muted">which section?</span>
           {store.sections.map((s) => (
             <button
@@ -1232,13 +1498,62 @@ function AddRow({ placeholder, onAdd, onClose }: { placeholder: string; onAdd: (
 }
 
 // The portfolio's own domain isn't live yet, so the credit links to its Vercel address.
+// Switch to https://jackays.dev once that domain is connected.
 const PORTFOLIO_URL = "https://jmarie-dev-ochre.vercel.app";
 
 function Credit() {
   return (
     <a className="credit" href={PORTFOLIO_URL} target="_blank" rel="noopener noreferrer">
-      <LeafMark size={15} /> grown by <strong>jmarie.dev</strong>
+      <LeafMark size={15} /> grown by <strong>jackays.dev</strong>
     </a>
+  );
+}
+
+// The Mac app is attached to the latest GitHub release, so new versions keep this link.
+const RELEASES = "https://github.com/jackaysdev/sprig-apps/releases/latest/download";
+
+const onMac = /Macintosh/.test(navigator.userAgent);
+
+/** In a Mac's browser: a small "get the app" tab on the right edge that slides out the Mac download. */
+function DownloadPullout() {
+  const [open, setOpen] = useState(false);
+  const panel = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    const onClick = (e: MouseEvent) => {
+      if (panel.current && !panel.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("mousedown", onClick);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("mousedown", onClick);
+    };
+  }, [open]);
+
+  return (
+    <div className={`pullout${open ? " is-open" : ""}`} ref={panel}>
+      <button className="pullout__tab" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-controls="pullout-panel">
+        <LeafMark size={16} />
+        <span>get the app</span>
+      </button>
+      <div className="pullout__panel" id="pullout-panel" role="region" aria-label="download sprig" {...(!open && { inert: "" })}>
+        <div className="pullout__head">
+          <h2 className="pullout__title">sprig for mac</h2>
+          <button className="pullout__close" onClick={() => setOpen(false)} aria-label="close">
+            <XIcon />
+          </button>
+        </div>
+        <p className="pullout__lead">same list, synced everywhere. sign in with your sprig account.</p>
+        <p className="pullout__detail">app, menu bar list and desktop widget. macOS 26 or newer.</p>
+        <a className="text-btn pullout__get" href={`${RELEASES}/sprig-mac.zip`} download>
+          download <span className="pullout__size">2 MB</span>
+        </a>
+        <p className="pullout__note">unzip, drag sprig to applications, then right click and open the first time.</p>
+      </div>
+    </div>
   );
 }
 
@@ -1433,6 +1748,27 @@ function Confetti() {
   );
 }
 
+/** A soft note once everything in today is checked off, worded for the time of day. */
+function TodayClear() {
+  const hour = new Date().getHours();
+  const message =
+    hour >= 5 && hour < 12
+      ? "today's list is already done. nice start. anything else on your mind, or keep the morning easy?"
+      : hour >= 12 && hour < 17
+        ? "everything for today is done. room for one more thing, or time for a little break?"
+        : hour >= 17 && hour < 21
+          ? "today is all done. you did enough. go enjoy your evening."
+          : "all done for today. rest well tonight.";
+  return (
+    <div className="today-clear" role="status">
+      <span className="today-clear__sprout"><LeafMark size={22} /></span>
+      <div className="today-clear__text">
+        <span>{message}</span>
+      </div>
+    </div>
+  );
+}
+
 // ---------- brand
 
 /** The sprig mark: a two-leaf sprout. */
@@ -1447,7 +1783,7 @@ export function LeafMark({ size = 20 }: { size?: number }) {
 }
 
 /** The sprig logo and wordmark. Large on the sign-in screen, small above the list. */
-function Brand({ large = false }: { large?: boolean }) {
+function Brand({ large = false, grown }: { large?: boolean; grown?: number }) {
   if (large) {
     return (
       <div className="brand brand--large">
@@ -1456,11 +1792,30 @@ function Brand({ large = false }: { large?: boolean }) {
       </div>
     );
   }
+  const label = grown === undefined ? undefined : grown === 0 ? "nothing checked off yet today" : `${grown} checked off today`;
   return (
-    <div className="brand">
-      <LeafMark size={24} />
+    <div className="brand" title={label}>
+      {grown === undefined ? <LeafMark size={24} /> : <GrowingSprout done={grown} />}
       <span className="brand__word">sprig</span>
+      {label && <span className="sr-only">, {label}</span>}
     </div>
+  );
+}
+
+/**
+ * The sprout in the header grows through the day as you check things off: a seedling at first, two leaves
+ * after the first one, a third leaf after three, and a little bloom after six. It starts over each morning.
+ */
+function GrowingSprout({ done }: { done: number }) {
+  const stage = done >= 6 ? 3 : done >= 3 ? 2 : done >= 1 ? 1 : 0;
+  return (
+    <svg className={`sprout sprout--${stage}`} width={24} height={24} viewBox="0 0 32 32" fill="none" aria-hidden>
+      <path className="sprout__stem" d="M16 27V12" stroke="#6a9a80" strokeWidth="2.4" strokeLinecap="round" />
+      <path className="sprout__leaf sprout__leaf--left" d="M16 21C16 16.5 12.5 13.5 7.5 13.5C7.5 18 11 21 16 21Z" fill="#6a9a80" />
+      <path className="sprout__leaf sprout__leaf--right" d="M16 17C16 11.5 20 8 25.5 8C25.5 13.5 21.5 17 16 17Z" fill="#6a9a80" />
+      <path className="sprout__leaf sprout__leaf--top" d="M16 13C16 9.5 13.5 6.5 9.5 6C9.5 9.5 12 12.5 16 13Z" fill="#8bb39c" />
+      <circle className="sprout__bloom" cx="16" cy="9" r="3.2" fill="#f8b994" />
+    </svg>
   );
 }
 
@@ -1530,6 +1885,15 @@ function FlagIcon({ filled }: { filled?: boolean }) {
     </svg>
   );
 }
+function CalendarIcon({ size = 16 }: { size?: number }) {
+  return (
+    <svg {...svg} width={size} height={size} style={{ flex: "none", color: "var(--icon)" }}>
+      <rect x="4" y="5.5" width="16" height="14.5" rx="3" />
+      <path d="M4 10.5h16M8.5 3.5v4M15.5 3.5v4" />
+    </svg>
+  );
+}
+
 function SunIcon({ filled, size = 16 }: { filled?: boolean; size?: number }) {
   return (
     <svg {...svg} width={size} height={size}>

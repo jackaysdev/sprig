@@ -20,7 +20,17 @@ export function BrainDump({ userId, open, onClose }: { userId: string; open: boo
   pagesOpenRef.current = pagesOpen;
   const panelRef = useRef<HTMLElement>(null);
 
-  const active = store.dumps.find((d) => d.id === activeId) ?? store.dumps[0];
+  const [pinnedId, setPinnedId] = useState<string | null>(() => readPin());
+  const pinned = store.dumps.find((d) => d.id === pinnedId);
+  const active = store.dumps.find((d) => d.id === activeId) ?? pinned ?? store.dumps[0];
+  // The pinned page leads the list.
+  const listed = pinned ? [pinned, ...store.dumps.filter((d) => d !== pinned)] : store.dumps;
+
+  function togglePin(id: string) {
+    const next = pinnedId === id ? null : id;
+    setPinnedId(next);
+    writePin(next);
+  }
 
   useEffect(() => {
     if (!open) return;
@@ -41,10 +51,11 @@ export function BrainDump({ userId, open, onClose }: { userId: string; open: boo
 
   useEffect(() => setConfirmingDelete(false), [active?.id]);
 
-  // Closing the notebook also folds the page list away.
+  // Closing the notebook also folds the page list away, and it always opens on the pinned page.
   useEffect(() => {
     if (!open) setPagesOpen(false);
-  }, [open]);
+    else if (pinnedId) setActiveId(pinnedId);
+  }, [open, pinnedId]);
 
   /** Tearing out a page: it lifts away first, then goes. */
   function tearOut(id: string) {
@@ -122,10 +133,14 @@ export function BrainDump({ userId, open, onClose }: { userId: string; open: boo
           <>
             <div className="dump__scrim" onClick={() => setPagesOpen(false)} aria-hidden />
             <ul id="dump-pages" className="dump__pages" ref={pagesRef}>
-              {store.dumps.map((d) => (
+              {listed.map((d) => (
                 <li key={d.id}>
                   <button className={`dump__pick${d.id === active?.id ? " is-active" : ""}`} onClick={() => pick(d.id)} aria-current={d.id === active?.id}>
-                    <span className="dump__pick-title">{d.title || "untitled"}</span>
+                    <span className="dump__pick-title">
+                      {d === pinned && <PinIcon filled size={12} />}
+                      {d.title || "untitled"}
+                      {d === pinned && <span className="sr-only">, pinned</span>}
+                    </span>
                     <span className="dump__pick-line">{firstLine(d.body)}</span>
                   </button>
                 </li>
@@ -221,6 +236,15 @@ export function BrainDump({ userId, open, onClose }: { userId: string; open: boo
                     <rect x="5" y="7" width="11" height="13" rx="2" />
                   </svg>
                 </button>
+                <button
+                  className={`dump__tool${pinnedId === active.id ? " is-on" : ""}`}
+                  onClick={() => togglePin(active.id)}
+                  title={pinnedId === active.id ? "unpin page" : "pin page, so the brain dump opens here"}
+                  aria-label={pinnedId === active.id ? "unpin page" : "pin page"}
+                  aria-pressed={pinnedId === active.id}
+                >
+                  <PinIcon filled={pinnedId === active.id} size={18} />
+                </button>
                 <button className="dump__tool" onClick={addPage} title="new page" aria-label="new page">
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
                     <path d="M12 5v14M5 12h14" />
@@ -237,6 +261,35 @@ export function BrainDump({ userId, open, onClose }: { userId: string; open: boo
         )}
       </aside>
     </>
+  );
+}
+
+// The pinned page is remembered on this device.
+const PIN_KEY = "sprig-pinned-dump";
+
+function readPin() {
+  try {
+    return localStorage.getItem(PIN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function writePin(id: string | null) {
+  try {
+    if (id) localStorage.setItem(PIN_KEY, id);
+    else localStorage.removeItem(PIN_KEY);
+  } catch {
+    // Private browsing can block storage; the pin just won't stick.
+  }
+}
+
+function PinIcon({ filled = false, size = 18 }: { filled?: boolean; size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill={filled ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M9 4h6l-1 5 3 3v2H7v-2l3-3-1-5Z" />
+      <path d="M12 14v6" fill="none" />
+    </svg>
   );
 }
 

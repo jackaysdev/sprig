@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "./supabase";
-import { isExpired, TINT_NAMES, type Section, type Tint, type Todo } from "./types";
+import { dayFromNow, isExpired, localDay, TINT_NAMES, type Section, type Tint, type Todo } from "./types";
 
 type Status = "loading" | "ready" | "error";
 
@@ -15,10 +15,13 @@ const DEMO_SECTIONS: Section[] = [
 ];
 const DEMO_TODOS: Todo[] = [
   { id: "t1", section_id: "s1", title: "water the plants", is_done: false, is_priority: false, is_today: true, position: 0 },
-  { id: "t2", section_id: "s1", title: "fold laundry", is_done: true, is_priority: false, is_today: true, position: 1 },
+  { id: "t2", section_id: "s1", title: "fold laundry", is_done: true, is_priority: false, is_today: true, position: 1, completed_at: new Date().toISOString() },
   { id: "t3", section_id: "s1", title: "plan saturday picnic", is_done: false, is_priority: false, is_today: false, position: 2, remind_at: new Date(new Date().setHours(33, 0, 0, 0)).toISOString() },
   { id: "t4", section_id: "s2", title: "pick up oat milk", is_done: false, is_priority: true, is_today: true, position: 0 },
-  { id: "t5", section_id: "s2", title: "return library books", is_done: false, is_priority: false, is_today: false, position: 1 },
+  { id: "t5", section_id: "s2", title: "return library books", is_done: false, is_priority: false, is_today: true, position: 1, today_on: localDay(new Date(Date.now() - 2 * 86400000)) },
+  { id: "t6", section_id: "s2", title: "call the dentist", is_done: false, is_priority: false, is_today: true, position: 2, today_on: localDay(new Date(Date.now() - 4 * 86400000)) },
+  { id: "t7", section_id: "s1", title: "water the garden", is_done: false, is_priority: false, is_today: true, position: 3, today_on: localDay(new Date(Date.now() + 86400000)) },
+  { id: "t8", section_id: "s2", title: "book a haircut", is_done: false, is_priority: false, is_today: true, position: 4, today_on: dayFromNow(9) },
 ];
 
 /**
@@ -171,8 +174,11 @@ export function useTodos(userId: string) {
 
   // ---- to dos
 
+  // today_on only exists once supabase/today-dates.sql has run; until then, leave it out of writes.
+  const hasTodayOn = isDemo || todos.some((t) => "today_on" in t);
+
   const addTodo = useCallback(
-    (sectionId: string, title: string, isToday = false) => {
+    (sectionId: string, title: string, isToday = false, day = localDay()) => {
       const trimmed = title.trim().toLowerCase();
       if (!trimmed) return;
       const todo: Todo = {
@@ -183,24 +189,31 @@ export function useTodos(userId: string) {
         is_priority: false,
         is_today: isToday,
         position: nextPosition(todos.filter((t) => t.section_id === sectionId)),
+        ...(hasTodayOn && isToday ? { today_on: day } : {}),
       };
       setTodos((l) => [...l, todo]);
       void write(supabase.from("todos").insert(todo));
     },
-    [todos, write],
+    [todos, write, hasTodayOn],
   );
 
   const updateTodo = useCallback(
-    (id: string, patch: Partial<Pick<Todo, "title" | "is_done" | "is_priority" | "is_today" | "remind_at">>) => {
+    (id: string, patch: Partial<Pick<Todo, "title" | "is_done" | "is_priority" | "is_today" | "remind_at" | "today_on">>) => {
       if (patch.title !== undefined) patch = { ...patch, title: patch.title.toLowerCase() };
+      // Putting something in today starts its day over, so it isn't overdue.
+      if (patch.is_today === true && hasTodayOn && patch.today_on === undefined) patch = { ...patch, today_on: localDay() };
+      if (!hasTodayOn) delete patch.today_on;
       // The database stamps completed_at; mirror it locally so the 24 hours start right away.
       const local =
         patch.is_done === undefined ? {} : { completed_at: patch.is_done ? new Date().toISOString() : null };
       setTodos((l) => l.map((t) => (t.id === id ? { ...t, ...patch, ...local } : t)));
       void write(supabase.from("todos").update(patch).eq("id", id));
     },
-    [write],
+    [write, hasTodayOn],
   );
+
+  /** Saves a to do for a later day; it joins today then. */
+  const saveForDay = useCallback((id: string, day: string) => updateTodo(id, { is_today: true, today_on: day }), [updateTodo]);
 
   const deleteTodo = useCallback(
     (id: string) => {
@@ -230,6 +243,8 @@ export function useTodos(userId: string) {
     updateSection,
     deleteSection,
     addTodo,
+    saveForDay,
+    hasTodayOn,
     updateTodo,
     deleteTodo,
     clearCompleted,

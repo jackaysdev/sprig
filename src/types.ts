@@ -32,7 +32,40 @@ export type Todo = {
   completed_at?: string | null;
   /** When to send a reminder notification (see supabase/reminders.sql). */
   remind_at?: string | null;
+  /** The day (YYYY-MM-DD, this device's calendar) it was put in today; older open ones show as overdue (see supabase/today-dates.sql). */
+  today_on?: string | null;
 };
+
+/** Today's date on this device, as YYYY-MM-DD. */
+export function localDay(date = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+/** The day that many days from today, as YYYY-MM-DD. */
+export function dayFromNow(days: number): string {
+  const now = new Date();
+  return localDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() + days));
+}
+
+/** Saved for a later day (tomorrow or further out): it joins today when that day comes. */
+export function isLater(todo: Todo, today = localDay()): boolean {
+  return todo.is_today && !!todo.today_on && todo.today_on > today;
+}
+
+/** Whole days from one YYYY-MM-DD day to another. */
+export function daysBetween(from: string, to: string): number {
+  const at = (day: string) => {
+    const [y, m, d] = day.split("-").map(Number);
+    return Date.UTC(y, m - 1, d);
+  };
+  return Math.round((at(to) - at(from)) / 86400000);
+}
+
+/** An open to do in today that was put there on an earlier day. */
+export function isOverdue(todo: Todo, today = localDay()): boolean {
+  return todo.is_today && !todo.is_done && !!todo.today_on && todo.today_on < today;
+}
 
 /** Checked-off to dos disappear after a day; the database deletes them hourly, and this hides them meanwhile. */
 export const DONE_LIFETIME_MS = 24 * 60 * 60 * 1000;

@@ -14,7 +14,7 @@ type Body = {
 type Request = { method?: string; headers: Record<string, string | string[] | undefined>; body: Body };
 type Response = { status(code: number): Response; json(body: unknown): void; end(): void };
 
-const SITE = "https://sprig-list.vercel.app";
+const SITE = "https://hellosprig.vercel.app";
 
 export default async function handler(req: Request, res: Response) {
   const secret = process.env.PUSH_SECRET;

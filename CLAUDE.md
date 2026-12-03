@@ -2,7 +2,7 @@
 
 A calm to-do list: draggable sections, a Today view, priorities, reminders, daily push notifications, auto-clear of done items, and a brain-dump notebook. This folder is the web app; the native Mac app and desktop widget live in `~/GlassTodo` and share the same Supabase data.
 
-Live: https://sprig-list.vercel.app (Vercel project `jackies-to-dos`).
+Live: https://hellosprig.vercel.app (Vercel project `sprig-list`; the old https://sprig-list.vercel.app still serves the same app, keep it: the database cron jobs, phone home-screen apps and their notifications use it).
 
 ## Stack
 Vite + React + TypeScript, Supabase (auth + Postgres with row level security), `web-push` for notifications via the serverless function in `api/push.ts`, service worker in `public/sw.js`. Vitest for tests.
@@ -18,7 +18,7 @@ npm run build    # tsc -b, then vite build
 - `src/App.tsx` - main UI; `src/useTodos.ts` and `src/useBrainDumps.ts` - data hooks; `src/supabase.ts` - client
 - `src/bullets.ts` - bullet/list parsing (has tests in `bullets.test.ts`)
 - `src/push.ts` + `api/push.ts` + `public/sw.js` - notifications
-- `supabase/*.sql` - schema and feature migrations (`schema.sql`, `reminders.sql`, `daily-today.sql`, `auto-clear-done.sql`, `brain-dumps.sql`). Run new ones in the Supabase SQL editor.
+- `supabase/*.sql` - schema and feature migrations (`schema.sql`, `reminders.sql`, `daily-today.sql`, `auto-clear-done.sql`, `brain-dumps.sql`, `today-dates.sql` for overdue and tomorrow, `daily-skip-tomorrow.sql`). Run new ones in the Supabase SQL editor.
 - `supabase/email-templates/` - styled auth emails (`SUBJECTS.md` lists subjects)
 
 Secrets live in `.env` (see `.env.example`). Never commit it.
@@ -28,7 +28,8 @@ Table and column names are read by the Swift app (`~/GlassTodo/Shared/SprigAPI.s
 
 ## Look and feel
 White with a soft pastel "aura" (lavender, peach, sky, pink, mint radial gradients) behind everything; glassy rounded cards; Apple-like grouped lists; one icon color.
-- Font: Nunito
+- Font: General Sans (loaded from Fontshare in `index.html`), bold weights one step lighter than usual
+- The aura colors shift a little with the season (`data-season` on `html`, set in `src/App.tsx`)
 - Colors (in `src/styles.css`): ink `#3d5248`, muted `#5f6f67`, accent green `#4a7d62`, icon gray `#8a8f99`, sheet `#f6f9f7`
 - Logo: a two-leaf green sprout `#6a9a80` (`public/logo.svg`)
 
@@ -36,7 +37,7 @@ White with a soft pastel "aura" (lavender, peach, sky, pink, mint radial gradien
 - Deploy: `cd ~/jackies-to-dos && vercel deploy --prod`. Always run it from this folder, never from `~`.
 - No git. Don't run `git init` or commit unless asked.
 - The Supabase CLI is logged in to a work account. Leave it alone and use the dashboard for this personal project.
-- The "coded by jmarie.dev" credit uses `PORTFOLIO_URL` in `src/App.tsx`. When the jmarie.dev domain goes live, point it there and redeploy.
+- The "grown by jackays.dev" credit uses `PORTFOLIO_URL` in `src/App.tsx`, and the Supabase email templates link the same way. When the jackays.dev domain goes live, point them there and redeploy.
 - Copy rules: no em dashes, no emojis, no eyebrow labels above titles. Use commas or periods, and icons instead of emoji. The pastel aura is the existing look; don't add new gradients elsewhere.
 
 ## Updates and to-dos (Notion)

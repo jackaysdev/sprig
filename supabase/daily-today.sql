@@ -39,6 +39,8 @@ begin
     cross join lateral (
       select count(*) as total from public.todos t
       where t.user_id = s.user_id and t.is_today and not t.is_done
+        -- things saved for tomorrow don't count yet (needs today-dates.sql)
+        and (t.today_on is null or t.today_on <= (now() at time zone s.time_zone)::date)
     ) open
     where s.daily_time is not null
       and open.total > 0
@@ -48,7 +50,7 @@ begin
   loop
     update public.user_settings set daily_last_sent = due.local_date where user_id = due.user_id;
     perform net.http_post(
-      url := 'https://sprig-list.vercel.app/api/push',
+      url := 'https://hellosprig.vercel.app/api/push',
       headers := jsonb_build_object('Content-Type', 'application/json', 'x-sprig-secret', secret),
       body := jsonb_build_object(
         'title', case when due.total = 1 then '1 to do for today' else due.total || ' to dos for today' end,

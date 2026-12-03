@@ -12,7 +12,7 @@
   --switch-off: #dce3de;
   --line: rgb(31 46 39 / 16%);
 
-  --font: Nunito, system-ui, sans-serif;
+  --font: "General Sans", system-ui, sans-serif;
   --card-shadow: 0 10px 32px rgb(60 125 92 / 12%);
   --float-shadow: 0 12px 34px rgb(40 85 62 / 18%);
   --glass: rgb(255 255 255 / 72%);
@@ -36,23 +36,65 @@ body {
   color: var(--ink);
   font-family: var(--font);
   font-size: 16px;
+  font-weight: 500;
   line-height: 1.35;
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
 }
 
 /* the aura: a soft mesh of lavender, peach, sky, pink and mint, fixed behind the page */
+/* the five aura colors, nudged by season (set on <html> by the app) */
+:root {
+  --aura-1: 190 175 250 / 22%;
+  --aura-2: 253 205 175 / 22%;
+  --aura-3: 175 212 250 / 16%;
+  --aura-4: 250 190 215 / 18%;
+  --aura-5: 176 230 205 / 16%;
+}
+
+/* spring: fresher pinks and mint */
+:root[data-season="spring"] {
+  --aura-2: 250 200 190 / 20%;
+  --aura-4: 250 185 215 / 22%;
+  --aura-5: 170 232 200 / 22%;
+}
+
+/* summer: brighter peach and sky */
+:root[data-season="summer"] {
+  --aura-2: 255 200 160 / 26%;
+  --aura-3: 165 215 250 / 22%;
+  --aura-5: 180 235 210 / 18%;
+}
+
+/* fall: warmer apricot and honey, less blue */
+:root[data-season="fall"] {
+  --aura-1: 215 175 235 / 18%;
+  --aura-2: 252 190 150 / 28%;
+  --aura-3: 250 215 160 / 18%;
+  --aura-4: 245 180 170 / 20%;
+  --aura-5: 220 225 175 / 14%;
+}
+
+/* winter: cooler lavender and icy blue */
+:root[data-season="winter"] {
+  --aura-1: 180 180 250 / 26%;
+  --aura-2: 235 210 230 / 18%;
+  --aura-3: 170 210 250 / 24%;
+  --aura-4: 215 200 245 / 18%;
+  --aura-5: 185 225 235 / 18%;
+}
+
 body::before {
   content: "";
   position: fixed;
   inset: 0;
   z-index: -1;
   background:
-    radial-gradient(95% 48% at 94% 6%, rgb(190 175 250 / 22%), rgb(190 175 250 / 0%) 80%),
-    radial-gradient(90% 44% at 2% 18%, rgb(253 205 175 / 22%), rgb(253 205 175 / 0%) 80%),
-    radial-gradient(95% 46% at 70% 52%, rgb(175 212 250 / 16%), rgb(175 212 250 / 0%) 80%),
-    radial-gradient(90% 42% at 8% 86%, rgb(250 190 215 / 18%), rgb(250 190 215 / 0%) 80%),
-    radial-gradient(80% 40% at 96% 98%, rgb(176 230 205 / 16%), rgb(176 230 205 / 0%) 80%);
+    radial-gradient(95% 48% at 94% 6%, rgb(var(--aura-1)), transparent 80%),
+    radial-gradient(90% 44% at 2% 18%, rgb(var(--aura-2)), transparent 80%),
+    radial-gradient(95% 46% at 70% 52%, rgb(var(--aura-3)), transparent 80%),
+    radial-gradient(90% 42% at 8% 86%, rgb(var(--aura-4)), transparent 80%),
+    radial-gradient(80% 40% at 96% 98%, rgb(var(--aura-5)), transparent 80%);
 }
 
 button,
@@ -147,8 +189,8 @@ pre {
 .title {
   grid-area: title;
   margin: 6px 0 0;
-  font-size: 34px;
-  font-weight: 700;
+  font-size: 28px;
+  font-weight: 600;
   letter-spacing: -0.02em;
   line-height: 1.15;
 }
@@ -222,7 +264,7 @@ pre {
 .brand__word {
   margin: 0;
   font-size: 17px;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .brand--large {
@@ -232,16 +274,142 @@ pre {
 
 .brand--large .brand__word {
   font-size: 40px;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: -0.02em;
+}
+
+/* the header sprout grows as things get checked off today */
+.sprout * {
+  transform-box: view-box;
+  transition: transform 0.7s var(--glide), opacity 0.4s var(--ease);
+}
+
+.sprout__stem {
+  transform-origin: 16px 27px;
+  transform: scaleY(0.45);
+}
+
+.sprout__leaf--left {
+  transform-origin: 16px 21px;
+}
+
+.sprout__leaf--right {
+  transform-origin: 16px 17px;
+}
+
+.sprout__leaf--top {
+  transform-origin: 16px 13px;
+}
+
+.sprout__bloom {
+  transform-origin: 16px 12px;
+}
+
+.sprout__leaf--right,
+.sprout__leaf--top,
+.sprout__bloom {
+  opacity: 0;
+  transform: scale(0);
+}
+
+.sprout--1 .sprout__stem {
+  transform: scaleY(0.7);
+}
+
+.sprout--2 .sprout__stem {
+  transform: scaleY(0.95);
+}
+
+.sprout--3 .sprout__stem {
+  transform: none;
+}
+
+.sprout--1 .sprout__leaf--right,
+.sprout--2 .sprout__leaf--right,
+.sprout--2 .sprout__leaf--top,
+.sprout--3 .sprout__leaf--right,
+.sprout--3 .sprout__leaf--top,
+.sprout--3 .sprout__bloom {
+  opacity: 1;
+  transform: none;
+}
+
+/* the leaves land a beat after the stem stretches */
+.sprout__leaf,
+.sprout__bloom {
+  transition-delay: 0.15s;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* a soft moment when everything in today is checked off */
+.today-clear {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 6px 0 8px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: #eef6f1;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.45;
+  color: var(--ink);
+  animation: rise 0.5s var(--glide) 0.25s backwards;
+}
+
+.today-clear {
+  align-items: flex-start;
+}
+
+.today-clear__text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.today-clear__sprout {
+  display: grid;
+  flex: none;
+  transform-origin: 50% 90%;
+  animation: grow 0.8s var(--glide) 0.35s backwards, sway 3.2s ease-in-out 1.2s infinite;
+}
+
+@keyframes sway {
+  50% {
+    transform: rotate(-6deg);
+  }
 }
 
 /* ---------- small pieces */
 
+/* small actions read as soft pills, so they look tappable */
 .text-btn {
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: var(--pick);
   color: var(--accent);
   font-size: 15px;
-  min-height: 36px;
+  font-weight: 500;
+}
+
+.text-btn.dump__danger {
+  background: rgb(180 71 47 / 10%);
+}
+
+/* the sign-in screen's switch link and the password "show" stay plain text */
+.text-btn--link {
+  padding: 0;
+  background: none;
 }
 
 .text-btn--start {
@@ -254,7 +422,7 @@ pre {
   background: #fff;
   box-shadow: 0 8px 22px rgb(60 125 92 / 20%);
   color: var(--ink);
-  font-weight: 600;
+  font-weight: 500;
   transition: transform 0.15s var(--ease), opacity 0.15s var(--ease);
 }
 
@@ -289,7 +457,201 @@ pre {
 
 .credit strong {
   color: var(--accent);
-  font-weight: 700;
+  font-weight: 600;
+}
+
+/* overdue: open to dos from earlier days, at the top of today */
+.overdue {
+  margin: 2px -8px 8px;
+  padding: 4px 8px 2px;
+  border-radius: 16px;
+  background: #fbf6f1;
+  animation: rise 0.4s var(--glide) backwards;
+}
+
+.overdue__label {
+  margin: 4px 0 0;
+  font-size: 12px;
+  letter-spacing: 0.02em;
+  color: var(--muted);
+}
+
+/* overdue and tomorrow rows put their date and buttons on a line under the title */
+.row--later .row__body {
+  flex-wrap: wrap;
+}
+
+.row__overdue {
+  order: 2;
+  flex-basis: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 0 10px;
+  flex-wrap: wrap;
+}
+
+.row__from {
+  margin-right: 2px;
+}
+
+.text-btn.row__bring--quiet {
+  background: rgb(255 255 255 / 70%);
+  color: var(--muted);
+}
+
+/* saved for tomorrow: a quiet spot at the bottom of today */
+.later {
+  margin: 8px -8px 6px;
+  padding: 4px 8px 2px;
+  border-radius: 16px;
+  background: #f4f3fb;
+}
+
+.row__from {
+  font-size: 13px;
+  color: #b0704a;
+}
+
+.row__from--future {
+  color: var(--muted);
+}
+
+/* the day picker when adding from the future card */
+.add__day {
+  flex-basis: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.text-btn.row__bring {
+  min-height: 30px;
+  padding: 0 12px;
+  font-size: 13px;
+}
+
+/* the "get the app" pull-out: computers with a mouse only */
+.pullout {
+  display: none;
+}
+
+@media (hover: hover) and (min-width: 900px) {
+  .pullout {
+    display: block;
+    position: fixed;
+    z-index: 15;
+    top: 50%;
+    right: 0;
+    translate: 0 -50%;
+  }
+
+  .pullout__tab {
+    position: absolute;
+    top: 50%;
+    right: 0;
+    translate: 0 -50%;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    writing-mode: vertical-rl;
+    white-space: nowrap;
+    padding: 14px 8px;
+    border-radius: 14px 0 0 14px;
+    background: rgb(255 255 255 / 85%);
+    box-shadow: var(--card-shadow);
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--accent);
+    transition: padding-right 0.2s var(--ease), opacity 0.2s var(--ease);
+  }
+
+  .pullout__tab svg {
+    rotate: 90deg;
+  }
+
+  .pullout__tab:hover {
+    padding-right: 12px;
+  }
+
+  .pullout.is-open .pullout__tab {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .pullout__panel {
+    position: relative;
+    width: 300px;
+    margin-right: 16px;
+    padding: 18px 18px 14px;
+    border-radius: 24px;
+    background: #fff;
+    box-shadow: var(--float-shadow);
+    translate: calc(100% + 24px) 0;
+    opacity: 0;
+    transition: translate 0.36s var(--glide), opacity 0.24s var(--ease);
+  }
+
+  .pullout.is-open .pullout__panel {
+    translate: 0 0;
+    opacity: 1;
+  }
+
+  .pullout__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .pullout__title {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+  }
+
+  .pullout__close {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    margin-right: -6px;
+    border-radius: 50%;
+    color: var(--icon);
+  }
+
+  .pullout__close:hover {
+    background: var(--field);
+  }
+
+  .pullout__lead {
+    margin: 4px 0 12px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  .pullout__detail {
+    margin: 2px 0 10px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  .pullout__get {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    text-decoration: none;
+  }
+
+  .pullout__size {
+    font-size: 12px;
+    opacity: 0.7;
+  }
+
+  .pullout__note {
+    margin: 8px 0 0;
+    font-size: 12px;
+    color: var(--muted);
+  }
 }
 
 /* show all, today or one section */
@@ -310,6 +672,7 @@ pre {
   padding: 0 14px;
   border-radius: 999px;
   font-size: 14px;
+  font-weight: 500;
   transition: background 0.18s var(--ease), box-shadow 0.18s var(--ease);
 }
 
@@ -346,8 +709,9 @@ pre {
 
 .card {
   --tint: #b9a8f5;
-  animation: arrive 0.46s var(--glide) backwards;
-  animation-delay: calc(var(--order, 0) * 45ms);
+  /* cards glide in from alternating sides as the list loads */
+  animation: slide-in 0.6s var(--glide) backwards;
+  animation-delay: calc(var(--order, 0) * 70ms);
   transition: box-shadow 0.22s var(--ease), scale 0.22s var(--glide);
   border-radius: 24px;
   padding: 8px 14px 6px;
@@ -383,7 +747,7 @@ pre {
   margin: 0;
   color: var(--ink);
   font-size: 20px;
-  font-weight: 700;
+  font-weight: 500;
   letter-spacing: -0.01em;
 }
 
@@ -435,10 +799,20 @@ pre {
   background: var(--tint);
 }
 
-.aura-dot--small {
-  width: 8px;
-  height: 8px;
-  margin: 19px 0;
+/* in today and future, each row names its section on a tag in the section's color */
+.row__section {
+  flex: none;
+  max-width: 96px;
+  margin: 12px 0;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--tint) 38%, #fff);
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--ink);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .sparkle {
@@ -620,9 +994,19 @@ body.is-sorting * {
   }
 }
 
+.row__when {
+  display: none;
+}
+
 @media (hover: none) {
   .row__actions {
     display: none;
+  }
+
+  .row__when {
+    display: grid;
+    flex: none;
+    width: 36px;
   }
 }
 
@@ -815,20 +1199,22 @@ body.is-sorting * {
   grid-column: 2;
   margin: 0;
   font-size: 17px;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .sheet__done {
   grid-column: 3;
   justify-self: end;
-  min-height: 44px;
-  padding: 0 4px;
-  font-weight: 600;
+  min-height: 34px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: var(--pick);
+  font-weight: 500;
   color: var(--accent);
 }
 
 .sheet__status {
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .sheet__note {
@@ -958,6 +1344,12 @@ button.group.group__action {
   transition: transform 0.15s var(--ease);
 }
 
+.pick.is-on {
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+
 .pick:active {
   transform: scale(0.96);
 }
@@ -988,6 +1380,23 @@ button.group.group__action {
   font-size: 16px; /* 16px keeps iPhone Safari from zooming in */
 }
 
+/* iPhone Safari centers the picked date and sits it low; line it up left and in the middle like the other fields */
+.time-input::-webkit-date-and-time-value {
+  margin: 0;
+  text-align: left;
+}
+
+.time-input::-webkit-datetime-edit {
+  padding: 0;
+}
+
+.time-input:not(.time-input--small) {
+  display: flex;
+  align-items: center;
+  line-height: 44px;
+  text-align: left;
+}
+
 .time-input--small {
   display: inline-block;
   width: auto;
@@ -1014,7 +1423,7 @@ button.group.group__action {
 
 .segments__item.is-on {
   background: #fff;
-  font-weight: 600;
+  font-weight: 500;
   box-shadow: 0 2px 6px rgb(40 85 62 / 20%);
 }
 
@@ -1273,6 +1682,13 @@ button.group.group__action {
   transform: scale(0.95);
 }
 
+@keyframes slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(calc(var(--from, -1) * 28px));
+  }
+}
+
 @keyframes arrive {
   from {
     opacity: 0;
@@ -1442,7 +1858,7 @@ button.group.group__action {
   margin-left: -4px;
   padding: 0 4px;
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--icon);
 }
 
@@ -1518,7 +1934,10 @@ button.group.group__action {
 }
 
 .dump__pick-title {
-  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 600;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -1534,7 +1953,7 @@ button.group.group__action {
 
 .dump__pick--new {
   min-height: 44px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--accent);
 }
 
@@ -1562,7 +1981,7 @@ button.group.group__action {
   border: 0;
   background: transparent;
   outline: none;
-  font-weight: 700;
+  font-weight: 600;
   font-size: 26px;
   letter-spacing: -0.01em;
   color: var(--ink);
@@ -1628,6 +2047,15 @@ button.group.group__action {
   transform: scale(0.88);
 }
 
+.dump__tool.is-on {
+  color: var(--accent);
+}
+
+.dump__pick-title svg {
+  flex: none;
+  color: var(--accent);
+}
+
 @media (hover: hover) {
   .dump__tool:hover {
     background: var(--field);
@@ -1640,9 +2068,9 @@ button.group.group__action {
 }
 
 .dump__confirm {
-  gap: 14px;
+  gap: 8px;
   min-height: 44px;
-  padding: 0 14px 0 16px;
+  padding: 0 4px 0 14px;
   font-size: 14px;
   color: var(--muted);
 }
@@ -1812,8 +2240,8 @@ button.group.group__action {
     height: 40px;
   }
 
-  .aura-dot--small {
-    margin: 16px 0;
+  .row__section {
+    margin: 9px 0;
   }
 
   .add__input,
