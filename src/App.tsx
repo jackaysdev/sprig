@@ -17,6 +17,17 @@ document.documentElement.dataset.season = ["winter", "spring", "summer", "fall"]
 // ---------- motion
 
 /**
+ * How far down a card a row sits. Walks up through the offset parents, because anything mid-animation
+ * (a card gliding in, say) becomes one, and that would change what a plain offsetTop is measured from.
+ * Cards are position: relative, so the walk always ends at the card.
+ */
+function topWithin(row: HTMLElement, card: HTMLElement) {
+  let top = 0;
+  for (let el: HTMLElement | null = row; el && el !== card; el = el.offsetParent as HTMLElement | null) top += el.offsetTop;
+  return top;
+}
+
+/**
  * Keeps a card smooth as its contents change: its height glides to the new size, rows slide to their new
  * spots (a checked-off to do drifting to the bottom, say), and new rows fade in. It compares the layout
  * after every render with the last one, so it needs no help from whatever made the change.
@@ -35,7 +46,7 @@ function useListMotion(box: React.RefObject<HTMLElement>) {
 
     const height = el.offsetHeight;
     const rowEls = [...el.querySelectorAll<HTMLElement>("[data-row]")];
-    const rows = new Map(rowEls.map((row) => [row.dataset.row!, row.offsetTop - el.offsetTop]));
+    const rows = new Map(rowEls.map((row) => [row.dataset.row!, topWithin(row, el)]));
     const prev = last.current;
     last.current = { height, rows };
     if (!prev || calm() || document.body.classList.contains("is-sorting")) return;
@@ -343,7 +354,7 @@ function TodoApp({ userId, email, name }: { userId: string; email: string; name:
           {showToday && (
             <div className="lists__column">
               <TodayCard store={store} dailyTime={daily.available ? daily.time : undefined} open={setSheet} />
-              {store.hasTodayOn && <FutureCard store={store} open={setSheet} />}
+              {active === "all" && store.hasTodayOn && <FutureCard store={store} open={setSheet} />}
             </div>
           )}
           {shownSections.length > 0 && (

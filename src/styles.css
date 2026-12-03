@@ -517,6 +517,11 @@ pre {
   color: var(--muted);
 }
 
+/* on the future card's white, the quiet pills need a tint to show */
+.row__from--future ~ .row__bring--quiet {
+  background: var(--field);
+}
+
 /* the day picker when adding from the future card */
 .add__day {
   flex-basis: 100%;
@@ -708,6 +713,7 @@ pre {
 }
 
 .card {
+  position: relative;
   --tint: #b9a8f5;
   /* cards glide in from alternating sides as the list loads */
   animation: slide-in 0.6s var(--glide) backwards;
@@ -1398,9 +1404,11 @@ button.group.group__action {
 }
 
 .time-input--small {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
   width: auto;
   min-height: 36px;
+  line-height: 36px;
   border-radius: 8px;
   padding: 0 8px;
 }
