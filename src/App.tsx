@@ -998,12 +998,15 @@ function Sheet({
   title,
   close,
   leaveRef,
+  head,
   children,
 }: {
   title: string;
   close: () => void;
   /** Lets the panel's contents close it with the same slide, then act (deleting something, say). */
   leaveRef?: React.MutableRefObject<() => Promise<void>>;
+  /** Shown in place of the title, in the middle of the top bar. */
+  head?: ReactNode;
   children: ReactNode;
 }) {
   const panel = useRef<HTMLDivElement>(null);
@@ -1054,8 +1057,10 @@ function Sheet({
       <div className="sheet" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={panel}>
         <span className="sheet__grabber" aria-hidden />
         <div className="sheet__head">
-          <h2 className="sheet__title">{title}</h2>
-          <button className="sheet__done" onClick={() => void leave()}>done</button>
+          {head ?? <h2 className="sheet__title">{title}</h2>}
+          <button className="sheet__done" onClick={() => void leave()} aria-label="done" title="done">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
+          </button>
         </div>
         {children}
       </div>
@@ -1269,26 +1274,32 @@ function AddSheet({ store, close }: { store: TodoStore; close: () => void }) {
   }
 
   return (
-    <Sheet title="add" close={close} leaveRef={leave}>
-      {!noSections && (
-        <div className="segments" role="group" aria-label="what to add">
-          {(["todo", "section"] as const).map((k) => (
-            <button
-              key={k}
-              type="button"
-              className={`segments__item${k === kind ? " is-on" : ""}`}
-              aria-pressed={k === kind}
-              onClick={() => {
-                setKind(k);
-                setAdded(null);
-                input.current?.focus();
-              }}
-            >
-              {k === "todo" ? "to do" : "section"}
-            </button>
-          ))}
-        </div>
-      )}
+    <Sheet
+      title="add"
+      close={close}
+      leaveRef={leave}
+      head={
+        noSections ? undefined : (
+          <div className="segments segments--head" role="group" aria-label="what to add">
+            {(["todo", "section"] as const).map((k) => (
+              <button
+                key={k}
+                type="button"
+                className={`segments__item${k === kind ? " is-on" : ""}`}
+                aria-pressed={k === kind}
+                onClick={() => {
+                  setKind(k);
+                  setAdded(null);
+                  input.current?.focus();
+                }}
+              >
+                {k === "todo" ? "to do" : "section"}
+              </button>
+            ))}
+          </div>
+        )
+      }
+    >
       <form
         className="add-sheet"
         onSubmit={(e) => {

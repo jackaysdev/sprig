@@ -126,7 +126,9 @@ export function BrainDump({ userId, open, onClose }: { userId: string; open: boo
               <path d="M6 9l6 6 6-6" />
             </svg>
           </button>
-          <button className="sheet__done" onClick={onClose}>done</button>
+          <button className="sheet__done" onClick={onClose} aria-label="done" title="done">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
+          </button>
         </div>
 
         {pagesOpen && ready && (

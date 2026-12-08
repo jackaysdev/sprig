@@ -31,11 +31,11 @@ White with a soft pastel "aura" (lavender, peach, sky, pink, mint radial gradien
 - Font: General Sans (loaded from Fontshare in `index.html`), bold weights one step lighter than usual
 - The aura colors shift a little with the season (`data-season` on `html`, set in `src/App.tsx`)
 - Colors (in `src/styles.css`): ink `#3d5248`, muted `#5f6f67`, accent green `#4a7d62`, icon gray `#8a8f99`, sheet `#f6f9f7`
-- Logo: a two-leaf green sprout `#6a9a80` (`public/logo.svg`)
+- Logo: a two-leaf green sprout `#6a9a80` (`public/logo.svg`). The app icons are round: the sprout on a circle of the aura (`public/favicon.svg`; the PNG icons are drawn from it, the home-screen one on white)
 
 ## Working here
 - Deploy: `cd ~/jackies-to-dos && vercel deploy --prod`. Always run it from this folder, never from `~`.
-- No git. Don't run `git init` or commit unless asked.
+- Git: public repo https://github.com/jackaysdev/sprig (`main`). Commit or push only when asked, and check what goes public first. Never commit `supabase/import-mac-list.sql` (her personal to dos, gitignored) or any signed Mac build (its certificate carries her Apple ID email).
 - The Supabase CLI is logged in to a work account. Leave it alone and use the dashboard for this personal project.
 - The "grown by jackays.dev" credit uses `PORTFOLIO_URL` in `src/App.tsx`, and the Supabase email templates link the same way. When the jackays.dev domain goes live, point them there and redeploy.
 - Copy rules: no em dashes, no emojis, no eyebrow labels above titles. Use commas or periods, and icons instead of emoji. The pastel aura is the existing look; don't add new gradients elsewhere.

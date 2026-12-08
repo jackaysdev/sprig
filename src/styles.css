@@ -1090,15 +1090,30 @@ body.is-sorting * {
   font-weight: 500;
 }
 
+/* done is a round check, the same in every panel */
 .sheet__done {
   grid-column: 3;
   justify-self: end;
-  min-height: 34px;
-  padding: 0 14px;
-  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
   background: var(--pick);
-  font-weight: 500;
   color: var(--accent);
+}
+
+/* a segmented switch standing in for the title (the add panel's to do / section) */
+.sheet__head .segments--head {
+  grid-column: 2;
+  width: min(240px, 60vw);
+  margin: 0;
+  border-radius: 999px;
+}
+
+.segments--head .segments__item {
+  min-height: 34px;
+  border-radius: 999px;
 }
 
 .sheet__status {
