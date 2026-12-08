@@ -938,6 +938,11 @@ body.is-sorting * {
   transition: transform 0.15s var(--ease);
 }
 
+.chip.is-on {
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+  font-weight: 500;
+}
+
 .chip:active {
   transform: scale(0.95);
 }
@@ -1304,6 +1309,25 @@ button.group.group__action {
   min-height: 40px;
   border-radius: 10px;
   transition: background 0.22s var(--ease), box-shadow 0.22s var(--ease);
+}
+
+/* the header's add panel */
+.add-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.add-sheet__go {
+  width: 100%;
+}
+
+.add-sheet__added {
+  min-height: 18px;
+  margin: -4px 0 0;
+  text-align: center;
+  font-size: 13px;
+  color: var(--accent);
 }
 
 .segments__item.is-on {

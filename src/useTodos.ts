@@ -123,12 +123,12 @@ export function useTodos(userId: string) {
 
   // ---- sections
 
-  const addSection = useCallback(() => {
+  const addSection = useCallback((title = "new section", pick?: Tint) => {
     const used = new Set(sections.map((s) => s.tint));
-    const tint: Tint = TINT_NAMES.find((t) => !used.has(t)) ?? "sage";
+    const tint: Tint = pick ?? TINT_NAMES.find((t) => !used.has(t)) ?? "sage";
     const section: Section = {
       id: crypto.randomUUID(),
-      title: "new section",
+      title: title.trim().toLowerCase() || "new section",
       tint,
       position: nextPosition(sections),
     };

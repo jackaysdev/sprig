@@ -6,7 +6,7 @@ import { BrainDump } from "./BrainDump";
 import { calm, EASE, ended } from "./motion";
 import { setSoundOn, soundOn, tick } from "./sound";
 import { inMacApp, isEmbed, isSubscribed, needsHomeScreen, pushSupported, reminderLabel, shortTime, subscribe, toLocalInput, unsubscribe } from "./push";
-import { dayFromNow, daysBetween, isLater, isOverdue, localDay, sortTodos, TINT_NAMES, TINTS, type Section, type Todo } from "./types";
+import { dayFromNow, daysBetween, isLater, isOverdue, localDay, sortTodos, TINT_NAMES, TINTS, type Section, type Tint, type Todo } from "./types";
 
 // Set up front so the sign-in screen is compact in an embed too.
 document.documentElement.classList.toggle("is-embed", isEmbed);
@@ -273,6 +273,7 @@ function SignIn() {
 type SheetState =
   | { type: "todo"; id: string }
   | { type: "when"; id: string }
+  | { type: "add" }
   | { type: "section"; id: string; isNew?: boolean }
   | { type: "daily" }
   | { type: "account" }
@@ -300,6 +301,7 @@ function TodoApp({ userId, email, name }: { userId: string; email: string; name:
   }, [name]);
 
   const addSection = () => setSheet({ type: "section", id: store.addSection(), isNew: true });
+  const openAdd = () => setSheet({ type: "add" });
 
   // A section that was deleted (maybe on another device) can't stay selected.
   const active = filter === "all" || filter === "today" || store.sections.some((s) => s.id === filter) ? filter : "all";
@@ -326,7 +328,7 @@ function TodoApp({ userId, email, name }: { userId: string; email: string; name:
             <button className="circle-btn" aria-label="brain dump" title="brain dump" onClick={() => setDumpOpen(true)}>
               <NotebookIcon size={19} />
             </button>
-            <button className="circle-btn" aria-label="new section" title="new section" onClick={addSection}>
+            <button className="circle-btn" aria-label="add a to do or section" title="add a to do or section" onClick={openAdd}>
               <PlusIcon size={18} />
             </button>
           </div>
@@ -982,6 +984,7 @@ function ActiveSheet({
     const todo = store.todos.find((t) => t.id === sheet.id);
     return todo ? <WhenSheet todo={todo} store={store} close={close} /> : null;
   }
+  if (sheet?.type === "add") return <AddSheet store={store} close={close} />;
   if (sheet?.type === "section") {
     const section = store.sections.find((s) => s.id === sheet.id);
     return section ? <SectionSheet section={section} isNew={!!sheet.isNew} store={store} close={close} /> : null;
@@ -1213,6 +1216,174 @@ function TodoSheet({ todo, store, close }: { todo: Todo; store: TodoStore; close
       <button className="group group__action group__action--danger" onClick={() => void leave.current().then(() => store.deleteTodo(todo.id))}>
         delete to do
       </button>
+    </Sheet>
+  );
+}
+
+const LAST_SECTION = "sprig-add-section";
+
+/**
+ * The header's +: one place to add either a to do (into any section, for any day) or a new section.
+ * A to do stays open for adding a few in a row; a section closes once it's made.
+ */
+function AddSheet({ store, close }: { store: TodoStore; close: () => void }) {
+  const [kind, setKind] = useState<"todo" | "section">("todo");
+  const [title, setTitle] = useState("");
+  const [sectionId, setSectionId] = useState(() => {
+    let last: string | null = null;
+    try {
+      last = localStorage.getItem(LAST_SECTION);
+    } catch {}
+    return store.sections.some((s) => s.id === last) ? last! : store.sections[0]?.id ?? "";
+  });
+  const [day, setDay] = useState<string | null>(null);
+  const [tint, setTint] = useState<Tint>(() => TINT_NAMES.find((t) => !store.sections.some((s) => s.tint === t)) ?? "sage");
+  const [added, setAdded] = useState<string | null>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const leave = useRef(async () => close());
+  const noSections = store.sections.length === 0;
+  const mode = noSections ? "section" : kind;
+  const days = [
+    { label: "no day", day: null },
+    { label: "today", day: localDay() },
+    { label: "tomorrow", day: dayFromNow(1) },
+    { label: "next week", day: dayFromNow(7) },
+  ];
+
+  function submit() {
+    const text = title.trim();
+    if (!text) return input.current?.focus();
+    if (mode === "section") {
+      store.addSection(text, tint);
+      void leave.current();
+      return;
+    }
+    store.addTodo(sectionId, text, !!day, day ?? localDay());
+    try {
+      localStorage.setItem(LAST_SECTION, sectionId);
+    } catch {}
+    const where = store.sections.find((s) => s.id === sectionId)?.title;
+    setAdded(`added to ${where}${day ? `, ${day === localDay() ? "today" : dayLabel(day)}` : ""}`);
+    setTitle("");
+    input.current?.focus();
+  }
+
+  return (
+    <Sheet title="add" close={close} leaveRef={leave}>
+      {!noSections && (
+        <div className="segments" role="group" aria-label="what to add">
+          {(["todo", "section"] as const).map((k) => (
+            <button
+              key={k}
+              type="button"
+              className={`segments__item${k === kind ? " is-on" : ""}`}
+              aria-pressed={k === kind}
+              onClick={() => {
+                setKind(k);
+                setAdded(null);
+                input.current?.focus();
+              }}
+            >
+              {k === "todo" ? "to do" : "section"}
+            </button>
+          ))}
+        </div>
+      )}
+      <form
+        className="add-sheet"
+        onSubmit={(e) => {
+          e.preventDefault();
+          submit();
+        }}
+      >
+        <div className="group group--field">
+          <input
+            ref={input}
+            className="field-input"
+            value={title}
+            placeholder={mode === "todo" ? "what needs doing?" : "section name"}
+            aria-label={mode === "todo" ? "to do" : "section name"}
+            enterKeyHint="done"
+            autoFocus
+            onChange={(e) => {
+              setTitle(e.target.value.toLowerCase());
+              setAdded(null);
+            }}
+          />
+        </div>
+
+        {mode === "todo" ? (
+          <div className="group group--pad">
+            <p className="sheet__status">which section?</p>
+            <div className="picks">
+              {store.sections.map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  className={`chip${s.id === sectionId ? " is-on" : ""}`}
+                  aria-pressed={s.id === sectionId}
+                  style={{ "--tint": TINTS[s.tint] } as CSSProperties}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => setSectionId(s.id)}
+                >
+                  {s.title}
+                </button>
+              ))}
+            </div>
+            {store.hasTodayOn && (
+              <>
+                <p className="sheet__status">when?</p>
+                <div className="picks">
+                  {days.map((d) => (
+                    <button
+                      key={d.label}
+                      type="button"
+                      className={`pick${d.day === day ? " is-on" : ""}`}
+                      aria-pressed={d.day === day}
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => setDay(d.day)}
+                    >
+                      {d.label}
+                    </button>
+                  ))}
+                </div>
+                <label className="time-label">
+                  or pick a day
+                  <input
+                    type="date"
+                    className="time-input"
+                    min={localDay()}
+                    value={day && !days.some((d) => d.day === day) ? day : ""}
+                    onChange={(e) => e.target.value >= localDay() && setDay(e.target.value)}
+                  />
+                </label>
+              </>
+            )}
+          </div>
+        ) : (
+          <div className="group group--pad swatches">
+            {TINT_NAMES.map((t) => (
+              <button
+                key={t}
+                type="button"
+                className={`swatch${t === tint ? " is-on" : ""}`}
+                style={{ "--tint": TINTS[t] } as CSSProperties}
+                aria-label={`color ${t}`}
+                aria-pressed={t === tint}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => setTint(t)}
+              />
+            ))}
+          </div>
+        )}
+
+        <button type="submit" className="primary add-sheet__go">
+          {mode === "todo" ? "add to do" : "add section"}
+        </button>
+        <p className="add-sheet__added" role="status">
+          {added}
+        </p>
+      </form>
     </Sheet>
   );
 }
