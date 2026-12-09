@@ -545,6 +545,9 @@ function FutureCard({ store, open }: { store: TodoStore; open: OpenSheet }) {
   const card = useRef<HTMLElement>(null);
   useListMotion(card);
 
+  // Nothing saved for later: stay out of the way. The + panel and a to do's options can still save for a day.
+  if (entries.length === 0 && !adding) return null;
+
   return (
     <section className="card" ref={card}>
       <div className="card__head">
@@ -553,7 +556,6 @@ function FutureCard({ store, open }: { store: TodoStore; open: OpenSheet }) {
         <span className="muted card__count">{entries.filter((t) => !t.is_done).length || ""}</span>
         <AddButton label="add something for a future day" onClick={() => setAdding(true)} />
       </div>
-      {entries.length === 0 && !adding && <p className="muted card__empty">nothing coming up. save something for later and it moves into today on its day.</p>}
       {entries.map((todo) => (
         <TaskRow key={todo.id} todo={todo} section={store.sections.find((s) => s.id === todo.section_id)!} store={store} open={open} inToday saved savedFor={todo.today_on!} />
       ))}
