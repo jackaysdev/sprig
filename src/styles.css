@@ -1345,6 +1345,12 @@ button.group.group__action {
   color: var(--accent);
 }
 
+/* each "added to ..." note slides up softly */
+.add-sheet__added span {
+  display: inline-block;
+  animation: rise 0.4s var(--glide);
+}
+
 .segments__item.is-on {
   background: #fff;
   font-weight: 500;

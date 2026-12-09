@@ -66,7 +66,7 @@ function useListMotion(box: React.RefObject<HTMLElement>) {
       const was = prev.rows.get(row.dataset.row!);
       const now = rows.get(row.dataset.row!)!;
       if (was === undefined) {
-        row.animate([{ opacity: 0, transform: "translateY(-6px)" }, { opacity: 1, transform: "none" }], { duration: 260, easing: EASE });
+        row.animate([{ opacity: 0, transform: "translateX(-14px)" }, { opacity: 1, transform: "none" }], { duration: 380, easing: EASE });
       } else if (was !== now) {
         row.animate([{ transform: `translateY(${was - now}px)` }, { transform: "none" }], { duration: 320, easing: EASE });
       }
@@ -273,7 +273,7 @@ function SignIn() {
 type SheetState =
   | { type: "todo"; id: string }
   | { type: "when"; id: string }
-  | { type: "add" }
+  | { type: "add"; today?: boolean; sectionId?: string }
   | { type: "section"; id: string; isNew?: boolean }
   | { type: "daily" }
   | { type: "account" }
@@ -301,7 +301,9 @@ function TodoApp({ userId, email, name }: { userId: string; email: string; name:
   }, [name]);
 
   const addSection = () => setSheet({ type: "section", id: store.addSection(), isNew: true });
-  const openAdd = () => setSheet({ type: "add" });
+  // On the today tab a new to do starts in today; on a section's tab, in that section.
+  const openAdd = () =>
+    setSheet({ type: "add", today: active === "today", sectionId: store.sections.some((s) => s.id === active) ? active : undefined });
 
   // A section that was deleted (maybe on another device) can't stay selected.
   const active = filter === "all" || filter === "today" || store.sections.some((s) => s.id === filter) ? filter : "all";
@@ -984,7 +986,7 @@ function ActiveSheet({
     const todo = store.todos.find((t) => t.id === sheet.id);
     return todo ? <WhenSheet todo={todo} store={store} close={close} /> : null;
   }
-  if (sheet?.type === "add") return <AddSheet store={store} close={close} />;
+  if (sheet?.type === "add") return <AddSheet store={store} close={close} startToday={!!sheet.today} startSection={sheet.sectionId} />;
   if (sheet?.type === "section") {
     const section = store.sections.find((s) => s.id === sheet.id);
     return section ? <SectionSheet section={section} isNew={!!sheet.isNew} store={store} close={close} /> : null;
@@ -1173,6 +1175,25 @@ function TodoSheet({ todo, store, close }: { todo: Todo; store: TodoStore; close
           onCommit={(title) => (title ? store.updateTodo(todo.id, { title }) : store.deleteTodo(todo.id))}
         />
       </div>
+      {store.sections.length > 1 && (
+        <div className="group group--pad">
+          <p className="sheet__status">section</p>
+          <div className="picks">
+            {store.sections.map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                className={`chip${s.id === todo.section_id ? " is-on" : ""}`}
+                aria-pressed={s.id === todo.section_id}
+                style={{ "--tint": TINTS[s.tint] } as CSSProperties}
+                onClick={() => s.id !== todo.section_id && store.moveTodo(todo.id, s.id)}
+              >
+                {s.title}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       <div className="group">
         <div className="group__row">
           <span>priority</span>
@@ -1231,17 +1252,30 @@ const LAST_SECTION = "sprig-add-section";
  * The header's +: one place to add either a to do (into any section, for any day) or a new section.
  * A to do stays open for adding a few in a row; a section closes once it's made.
  */
-function AddSheet({ store, close }: { store: TodoStore; close: () => void }) {
+function AddSheet({
+  store,
+  close,
+  startToday = false,
+  startSection,
+}: {
+  store: TodoStore;
+  close: () => void;
+  startToday?: boolean;
+  startSection?: string;
+}) {
   const [kind, setKind] = useState<"todo" | "section">("todo");
   const [title, setTitle] = useState("");
   const [sectionId, setSectionId] = useState(() => {
+    if (startSection) return startSection;
     let last: string | null = null;
     try {
       last = localStorage.getItem(LAST_SECTION);
     } catch {}
     return store.sections.some((s) => s.id === last) ? last! : store.sections[0]?.id ?? "";
   });
-  const [day, setDay] = useState<string | null>(null);
+  const [day, setDay] = useState<string | null>(() => (startToday && store.hasTodayOn ? localDay() : null));
+  const [addedCount, setAddedCount] = useState(0);
+  const field = useRef<HTMLDivElement>(null);
   const [tint, setTint] = useState<Tint>(() => TINT_NAMES.find((t) => !store.sections.some((s) => s.tint === t)) ?? "sage");
   const [added, setAdded] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -1270,6 +1304,9 @@ function AddSheet({ store, close }: { store: TodoStore; close: () => void }) {
     const where = store.sections.find((s) => s.id === sectionId)?.title;
     setAdded(`added to ${where}${day ? `, ${day === localDay() ? "today" : dayLabel(day)}` : ""}`);
     setTitle("");
+    setAddedCount((n) => n + 1);
+    // A soft slide, so it's clear the box is fresh for the next one.
+    if (!calm()) field.current?.animate([{ opacity: 0.3, transform: "translateX(-12px)" }, { opacity: 1, transform: "none" }], { duration: 320, easing: EASE });
     input.current?.focus();
   }
 
@@ -1307,7 +1344,7 @@ function AddSheet({ store, close }: { store: TodoStore; close: () => void }) {
           submit();
         }}
       >
-        <div className="group group--field">
+        <div className="group group--field" ref={field}>
           <input
             ref={input}
             className="field-input"
@@ -1392,7 +1429,7 @@ function AddSheet({ store, close }: { store: TodoStore; close: () => void }) {
           {mode === "todo" ? "add to do" : "add section"}
         </button>
         <p className="add-sheet__added" role="status">
-          {added}
+          {added && <span key={addedCount}>{added}</span>}
         </p>
       </form>
     </Sheet>

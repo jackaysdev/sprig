@@ -198,7 +198,7 @@ export function useTodos(userId: string) {
   );
 
   const updateTodo = useCallback(
-    (id: string, patch: Partial<Pick<Todo, "title" | "is_done" | "is_priority" | "is_today" | "remind_at" | "today_on">>) => {
+    (id: string, patch: Partial<Pick<Todo, "title" | "is_done" | "is_priority" | "is_today" | "remind_at" | "today_on" | "section_id" | "position">>) => {
       if (patch.title !== undefined) patch = { ...patch, title: patch.title.toLowerCase() };
       // Putting something in today starts its day over, so it isn't overdue.
       if (patch.is_today === true && hasTodayOn && patch.today_on === undefined) patch = { ...patch, today_on: localDay() };
@@ -214,6 +214,13 @@ export function useTodos(userId: string) {
 
   /** Saves a to do for a later day; it joins today then. */
   const saveForDay = useCallback((id: string, day: string) => updateTodo(id, { is_today: true, today_on: day }), [updateTodo]);
+
+  /** Moves a to do into another section, at the end of its list. */
+  const moveTodo = useCallback(
+    (id: string, sectionId: string) =>
+      updateTodo(id, { section_id: sectionId, position: nextPosition(todos.filter((t) => t.section_id === sectionId && t.id !== id)) }),
+    [todos, updateTodo],
+  );
 
   const deleteTodo = useCallback(
     (id: string) => {
@@ -244,6 +251,7 @@ export function useTodos(userId: string) {
     deleteSection,
     addTodo,
     saveForDay,
+    moveTodo,
     hasTodayOn,
     updateTodo,
     deleteTodo,
