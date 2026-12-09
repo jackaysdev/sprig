@@ -729,12 +729,14 @@ body.is-sorting * {
   -webkit-touch-callout: none;
 }
 
-/* six-dot handles: they show what can be dragged. Faint on phones, on hover with a mouse. */
+/* six-dot handles at the right end: they show what can be dragged. Faint on phones, on hover with a mouse. */
 .row__grip,
 .card__grip {
-  position: absolute;
   display: grid;
   place-items: center;
+  flex: none;
+  width: 22px;
+  margin-right: -8px;
   color: var(--icon);
   opacity: 0.45;
   cursor: grab;
@@ -743,22 +745,17 @@ body.is-sorting * {
 }
 
 .row__grip {
-  left: -14px;
-  top: 0;
-  width: 14px;
   height: 46px;
 }
 
-.card__head--section {
-  position: relative;
+/* rows that can't move keep the space, so every row's icons line up */
+.row__grip.is-off {
+  visibility: hidden;
 }
 
 .card__grip {
-  left: -14px;
-  top: 50%;
-  width: 14px;
   height: 36px;
-  translate: 0 -50%;
+  margin-left: -4px;
 }
 
 @media (hover: hover) {
@@ -771,6 +768,10 @@ body.is-sorting * {
   .card__head--section:hover .card__grip,
   .row[data-lifted] .row__grip {
     opacity: 0.7;
+  }
+
+  .row__grip {
+    height: 40px;
   }
 }
 

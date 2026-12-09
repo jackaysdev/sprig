@@ -596,11 +596,6 @@ function SectionCard({
       }}
     >
       <div className="card__head card__head--section" {...drag.head(section.id)}>
-        {store.sections.length > 1 && (
-          <span className="card__grip" aria-hidden title="drag to move">
-            <svg width="10" height="16" viewBox="0 0 10 16" fill="currentColor"><circle cx="2.5" cy="3" r="1.4" /><circle cx="7.5" cy="3" r="1.4" /><circle cx="2.5" cy="8" r="1.4" /><circle cx="7.5" cy="8" r="1.4" /><circle cx="2.5" cy="13" r="1.4" /><circle cx="7.5" cy="13" r="1.4" /></svg>
-          </span>
-        )}
         <span className="aura-dot" aria-hidden />
         <h2 className="card__title">
           <button
@@ -616,6 +611,11 @@ function SectionCard({
           {remaining === 0 && todos.length > 0 ? <span className="sparkle" aria-label="all done">✦</span> : remaining}
         </span>
         <AddButton label="add a to do" onClick={() => setAdding(true)} />
+        {store.sections.length > 1 && (
+          <span className="card__grip" aria-hidden title="drag to move">
+            <svg width="10" height="16" viewBox="0 0 10 16" fill="currentColor"><circle cx="2.5" cy="3" r="1.4" /><circle cx="7.5" cy="3" r="1.4" /><circle cx="2.5" cy="8" r="1.4" /><circle cx="7.5" cy="8" r="1.4" /><circle cx="2.5" cy="13" r="1.4" /><circle cx="7.5" cy="13" r="1.4" /></svg>
+          </span>
+        )}
       </div>
 
       {todos.length === 0 && !adding && <p className="muted card__empty">nothing here yet.</p>}
@@ -1021,11 +1021,6 @@ function TaskRow({
       }}
       {...drag?.handlers}
     >
-      {drag?.canDrag && (
-        <span className="row__grip" aria-hidden title="drag to move">
-          <svg width="10" height="16" viewBox="0 0 10 16" fill="currentColor"><circle cx="2.5" cy="3" r="1.4" /><circle cx="7.5" cy="3" r="1.4" /><circle cx="2.5" cy="8" r="1.4" /><circle cx="7.5" cy="8" r="1.4" /><circle cx="2.5" cy="13" r="1.4" /><circle cx="7.5" cy="13" r="1.4" /></svg>
-        </span>
-      )}
       <button className="check" key={bursts} onClick={toggleDone} aria-label={todo.is_done ? "mark not done" : "mark done"}>
         <span className={`check__dot${bursts ? " pop" : ""}`}>{todo.is_done && <CheckIcon />}</span>
         {bursts > 0 && <Confetti />}
@@ -1138,6 +1133,11 @@ function TaskRow({
           </span>
         )}
       </div>
+      {drag && (
+        <span className={`row__grip${drag.canDrag ? "" : " is-off"}`} aria-hidden title={drag.canDrag ? "drag to move" : undefined}>
+          <svg width="10" height="16" viewBox="0 0 10 16" fill="currentColor"><circle cx="2.5" cy="3" r="1.4" /><circle cx="7.5" cy="3" r="1.4" /><circle cx="2.5" cy="8" r="1.4" /><circle cx="7.5" cy="8" r="1.4" /><circle cx="2.5" cy="13" r="1.4" /><circle cx="7.5" cy="13" r="1.4" /></svg>
+        </span>
+      )}
     </div>
   );
 }
