@@ -189,6 +189,23 @@ export function useTodos(userId: string) {
 
   // today_on only exists once supabase/today-dates.sql has run; until then, leave it out of writes.
   const hasTodayOn = isDemo || todos.some((t) => "today_on" in t);
+  // today_position only exists once supabase/today-order.sql has run.
+  const hasTodayOrder = isDemo || todos.some((t) => "today_position" in t);
+
+  /** Saves a new order for the today list (from dragging), writing only the places that changed. */
+  const reorderToday = useCallback(
+    (ids: string[]) => {
+      if (!hasTodayOrder) return;
+      const place = new Map(ids.map((id, i) => [id, i]));
+      setTodos((l) => l.map((t) => (place.has(t.id) ? { ...t, today_position: place.get(t.id)! } : t)));
+      for (const t of todos) {
+        const p = place.get(t.id);
+        if (p !== undefined && p !== t.today_position) void write(supabase.from("todos").update({ today_position: p }).eq("id", t.id));
+      }
+    },
+    [todos, write, hasTodayOrder],
+  );
+
 
   const addTodo = useCallback(
     (sectionId: string, title: string, isToday = false, day = localDay()) => {
@@ -261,6 +278,8 @@ export function useTodos(userId: string) {
     addSection,
     reorderSections,
     reorderTodos,
+    reorderToday,
+    hasTodayOrder,
     updateSection,
     deleteSection,
     addTodo,

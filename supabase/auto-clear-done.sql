@@ -1,4 +1,4 @@
--- Removes to dos 24 hours after they're checked off.
+-- Removes to dos 12 hours after they're checked off.
 -- Run this once in your Supabase project's SQL editor.
 
 -- 1. Remember when each to do was checked off.
@@ -25,10 +25,10 @@ create trigger todos_set_completed_at
   before insert or update of is_done on public.todos
   for each row execute function public.set_todo_completed_at();
 
--- To dos already checked off start their 24 hours now.
+-- To dos already checked off start their 12 hours now.
 update public.todos set completed_at = now() where is_done and completed_at is null;
 
--- 2. Every hour, delete to dos that have been done for more than 24 hours.
+-- 2. Every hour, delete to dos that have been done for more than 12 hours.
 create extension if not exists pg_cron;
 
 select cron.unschedule('sprig-clear-done')
@@ -37,5 +37,5 @@ where exists (select 1 from cron.job where jobname = 'sprig-clear-done');
 select cron.schedule(
   'sprig-clear-done',
   '0 * * * *',
-  $$delete from public.todos where is_done and completed_at < now() - interval '24 hours'$$
+  $$delete from public.todos where is_done and completed_at < now() - interval '12 hours'$$
 );

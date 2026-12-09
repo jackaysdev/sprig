@@ -1,6 +1,6 @@
 # sprig (web)
 
-A calm to-do list: draggable sections, a Today view, priorities, reminders, daily push notifications, auto-clear of done items, and a brain-dump notebook. This folder is the web app; the native Mac app and desktop widget live in `~/GlassTodo` and share the same Supabase data.
+A calm to-do list: draggable sections, a Today view, priorities, reminders, daily push notifications, auto-clear of done items after 12 hours, and a brain-dump notebook. This folder is the web app; the native Mac app and desktop widget live in `~/GlassTodo` and share the same Supabase data.
 
 Live: https://hellosprig.vercel.app (Vercel project `sprig-list`; the old https://sprig-list.vercel.app still serves the same app, keep it: the database cron jobs, phone home-screen apps and their notifications use it).
 
@@ -18,7 +18,7 @@ npm run build    # tsc -b, then vite build
 - `src/App.tsx` - main UI; `src/useTodos.ts` and `src/useBrainDumps.ts` - data hooks; `src/supabase.ts` - client
 - `src/bullets.ts` - bullet/list parsing (has tests in `bullets.test.ts`)
 - `src/push.ts` + `api/push.ts` + `public/sw.js` - notifications
-- `supabase/*.sql` - schema and feature migrations (`schema.sql`, `reminders.sql`, `daily-today.sql`, `auto-clear-done.sql`, `brain-dumps.sql`, `today-dates.sql` for overdue and tomorrow, `daily-skip-tomorrow.sql`). Run new ones in the Supabase SQL editor.
+- `supabase/*.sql` - schema and feature migrations (`schema.sql`, `reminders.sql`, `daily-today.sql`, `auto-clear-done.sql`, `brain-dumps.sql`, `today-dates.sql` for overdue and tomorrow, `daily-skip-tomorrow.sql`, `today-order.sql` for the today drag order and the 12 hour clear-out). Run new ones in the Supabase SQL editor.
 - `supabase/email-templates/` - styled auth emails (`SUBJECTS.md` lists subjects)
 
 Secrets live in `.env` (see `.env.example`). Never commit it.

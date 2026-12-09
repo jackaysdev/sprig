@@ -467,7 +467,13 @@ function TodayCard({ store, dailyTime, open }: { store: TodoStore; dailyTime: st
   const entries = useMemo(() => {
     const list = store.todos
       .filter((t) => t.is_today && !isOverdue(t, today) && !isLater(t, today) && sectionOrder.has(t.section_id))
-      .sort((a, b) => sectionOrder.get(a.section_id)! - sectionOrder.get(b.section_id)! || a.position - b.position);
+      // Dragged into an order: that order. Not yet: by section, then each section's own order.
+      .sort(
+        (a, b) =>
+          (a.today_position ?? Infinity) - (b.today_position ?? Infinity) ||
+          sectionOrder.get(a.section_id)! - sectionOrder.get(b.section_id)! ||
+          a.position - b.position,
+      );
     const undone = list.filter((t) => !t.is_done);
     return [...undone.filter((t) => t.is_priority), ...undone.filter((t) => !t.is_priority), ...list.filter((t) => t.is_done)];
   }, [store.todos, sectionOrder, today]);
@@ -479,6 +485,7 @@ function TodayCard({ store, dailyTime, open }: { store: TodoStore; dailyTime: st
   const [adding, setAdding] = useState(false);
   const card = useRef<HTMLElement>(null);
   useListMotion(card);
+  const rows = useRowDrag(entries, card, store.reorderToday, store.hasTodayOrder);
   const allDone = entries.length > 0 && entries.every((t) => t.is_done) && overdue.length === 0;
 
   return (
@@ -515,9 +522,9 @@ function TodayCard({ store, dailyTime, open }: { store: TodoStore; dailyTime: st
 
       {allDone && !adding && <TodayClear />}
 
-      {entries.map((todo) => {
+      {rows.todos.map((todo) => {
         const section = store.sections.find((s) => s.id === todo.section_id)!;
-        return <TaskRow key={todo.id} todo={todo} section={section} store={store} open={open} inToday />;
+        return <TaskRow key={todo.id} todo={todo} section={section} store={store} open={open} inToday drag={rows.row(todo)} />;
       })}
 
       {adding && <TodayAdd store={store} onClose={() => setAdding(false)} />}
@@ -586,7 +593,7 @@ function SectionCard({
   const card = useRef<HTMLElement | null>(null);
   const dragRef = drag.cardRef(section.id);
   useListMotion(card);
-  const rows = useRowDrag(store, todos, card);
+  const rows = useRowDrag(todos, card, store.reorderTodos);
 
   return (
     <section
@@ -643,7 +650,7 @@ type RowDrag = {
  * follows the pointer, the rows around it slide aside, and the order saves on release. Flagged to dos
  * always list first and checked-off ones last, so a row moves among the rows of its own kind.
  */
-function useRowDrag(store: TodoStore, todos: Todo[], card: React.RefObject<HTMLElement | null>) {
+function useRowDrag(todos: Todo[], card: React.RefObject<HTMLElement | null>, save: (ids: string[]) => void, enabled = true) {
   const [drag, setDrag] = useState<{ id: string; grab: number; order: string[]; y: number } | null>(null);
   const rows = useRef(new Map<string, HTMLDivElement>());
   const press = useRef<{ x: number; y: number; timer?: number; start: () => void; finger: boolean } | null>(null);
@@ -730,14 +737,14 @@ function useRowDrag(store: TodoStore, todos: Todo[], card: React.RefObject<HTMLE
       el.style.transform = "";
       if (held && !calm()) el.animate([{ transform: `translateY(${held}px)` }, { transform: "none" }], { duration: 220, easing: EASE });
     }
-    if (drag.order.join() !== todos.map((t) => t.id).join()) store.reorderTodos(drag.order);
+    if (drag.order.join() !== todos.map((t) => t.id).join()) save(drag.order);
     setDrag(null);
   }
 
   return {
     todos: ordered,
     row: (todo: Todo): RowDrag => ({
-      canDrag: !todo.is_done && todos.filter((t) => kind(t) === kind(todo)).length > 1,
+      canDrag: enabled && !todo.is_done && todos.filter((t) => kind(t) === kind(todo)).length > 1,
       ref: (el) => {
         if (el) rows.current.set(todo.id, el);
         else rows.current.delete(todo.id);
@@ -746,7 +753,7 @@ function useRowDrag(store: TodoStore, todos: Todo[], card: React.RefObject<HTMLE
         "data-lifted": drag?.id === todo.id ? "" : undefined,
         onPointerDown(e) {
           // Checked-off rows stay put, and the check and quick buttons are just buttons.
-          if (e.button !== 0 || todo.is_done || (e.target as Element).closest(".check, .row__btn, .text-btn, input")) return;
+          if (!enabled || e.button !== 0 || todo.is_done || (e.target as Element).closest(".check, .row__btn, .text-btn, input")) return;
           if (todos.filter((t) => kind(t) === kind(todo)).length < 2) return;
           const target = e.currentTarget;
           const { pointerId, clientX: x, clientY: y } = e;
@@ -1073,7 +1080,7 @@ function TaskRow({
             </button>
           </div>
         ) : todo.is_done ? (
-          /* Checked-off to dos clear themselves after a day; the trash removes one for good right away. */
+          /* Checked-off to dos clear themselves after 12 hours; the trash removes one for good right away. */
           <button className="row__btn row__trash" onClick={remove} title="delete for good" aria-label="delete for good">
             <TrashIcon />
           </button>

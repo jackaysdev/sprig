@@ -34,6 +34,8 @@ export type Todo = {
   remind_at?: string | null;
   /** The day (YYYY-MM-DD, this device's calendar) it was put in today; older open ones show as overdue (see supabase/today-dates.sql). */
   today_on?: string | null;
+  /** Its place in the today list, once today has been rearranged by dragging (see supabase/today-order.sql). */
+  today_position?: number | null;
 };
 
 /** Today's date on this device, as YYYY-MM-DD. */
@@ -67,8 +69,8 @@ export function isOverdue(todo: Todo, today = localDay()): boolean {
   return todo.is_today && !todo.is_done && !!todo.today_on && todo.today_on < today;
 }
 
-/** Checked-off to dos disappear after a day; the database deletes them hourly, and this hides them meanwhile. */
-export const DONE_LIFETIME_MS = 24 * 60 * 60 * 1000;
+/** Checked-off to dos disappear 12 hours after they were checked off; the database deletes them hourly, and this hides them meanwhile. */
+export const DONE_LIFETIME_MS = 12 * 60 * 60 * 1000;
 
 export function isExpired(todo: Todo, now: number): boolean {
   return todo.is_done && !!todo.completed_at && now - Date.parse(todo.completed_at) > DONE_LIFETIME_MS;
