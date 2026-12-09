@@ -154,6 +154,19 @@ export function useTodos(userId: string) {
     [sections, write],
   );
 
+  /** Saves a new to do order within a section (from dragging), writing only the positions that changed. */
+  const reorderTodos = useCallback(
+    (ids: string[]) => {
+      const position = new Map(ids.map((id, i) => [id, i]));
+      setTodos((l) => l.map((t) => (position.has(t.id) ? { ...t, position: position.get(t.id)! } : t)));
+      for (const t of todos) {
+        const p = position.get(t.id);
+        if (p !== undefined && p !== t.position) void write(supabase.from("todos").update({ position: p }).eq("id", t.id));
+      }
+    },
+    [todos, write],
+  );
+
   const updateSection = useCallback(
     (id: string, patch: Partial<Pick<Section, "title" | "tint">>) => {
       if (patch.title !== undefined) patch = { ...patch, title: patch.title.toLowerCase() };
@@ -247,6 +260,7 @@ export function useTodos(userId: string) {
     reload: load,
     addSection,
     reorderSections,
+    reorderTodos,
     updateSection,
     deleteSection,
     addTodo,

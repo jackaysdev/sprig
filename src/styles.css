@@ -726,6 +726,64 @@ body.is-sorting * {
   display: flex;
   align-items: flex-start;
   gap: 4px;
+  -webkit-touch-callout: none;
+}
+
+/* six-dot handles: they show what can be dragged. Faint on phones, on hover with a mouse. */
+.row__grip,
+.card__grip {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  color: var(--icon);
+  opacity: 0.45;
+  cursor: grab;
+  touch-action: none;
+  transition: opacity 0.18s var(--ease);
+}
+
+.row__grip {
+  left: -14px;
+  top: 0;
+  width: 14px;
+  height: 46px;
+}
+
+.card__head--section {
+  position: relative;
+}
+
+.card__grip {
+  left: -14px;
+  top: 50%;
+  width: 14px;
+  height: 36px;
+  translate: 0 -50%;
+}
+
+@media (hover: hover) {
+  .row__grip,
+  .card__grip {
+    opacity: 0;
+  }
+
+  .row:hover .row__grip,
+  .card__head--section:hover .card__grip,
+  .row[data-lifted] .row__grip {
+    opacity: 0.7;
+  }
+}
+
+/* a to do being dragged to a new spot */
+.row[data-lifted] {
+  z-index: 3;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 10px 26px rgb(40 85 62 / 18%);
+}
+
+.row[data-lifted] .row__body {
+  border-top-color: transparent;
 }
 
 .row__body {

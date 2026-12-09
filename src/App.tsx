@@ -584,6 +584,7 @@ function SectionCard({
   const card = useRef<HTMLElement | null>(null);
   const dragRef = drag.cardRef(section.id);
   useListMotion(card);
+  const rows = useRowDrag(store, todos, card);
 
   return (
     <section
@@ -595,6 +596,11 @@ function SectionCard({
       }}
     >
       <div className="card__head card__head--section" {...drag.head(section.id)}>
+        {store.sections.length > 1 && (
+          <span className="card__grip" aria-hidden title="drag to move">
+            <svg width="10" height="16" viewBox="0 0 10 16" fill="currentColor"><circle cx="2.5" cy="3" r="1.4" /><circle cx="7.5" cy="3" r="1.4" /><circle cx="2.5" cy="8" r="1.4" /><circle cx="7.5" cy="8" r="1.4" /><circle cx="2.5" cy="13" r="1.4" /><circle cx="7.5" cy="13" r="1.4" /></svg>
+          </span>
+        )}
         <span className="aura-dot" aria-hidden />
         <h2 className="card__title">
           <button
@@ -614,13 +620,180 @@ function SectionCard({
 
       {todos.length === 0 && !adding && <p className="muted card__empty">nothing here yet.</p>}
 
-      {todos.map((todo) => (
-        <TaskRow key={todo.id} todo={todo} section={section} store={store} open={open} />
+      {rows.todos.map((todo) => (
+        <TaskRow key={todo.id} todo={todo} section={section} store={store} open={open} drag={rows.row(todo)} />
       ))}
 
       {adding && <AddRow placeholder="add a to do" onAdd={(title) => store.addTodo(section.id, title)} onClose={() => setAdding(false)} />}
     </section>
   );
+}
+
+type RowDrag = {
+  /** Whether this row can move (open, with another row of its kind to trade places with). */
+  canDrag: boolean;
+  ref: (el: HTMLDivElement | null) => void;
+  handlers: Partial<React.HTMLAttributes<HTMLDivElement>>;
+};
+
+/**
+ * Moving a to do within its section: press and hold the row (or just drag it, with a mouse). It lifts and
+ * follows the pointer, the rows around it slide aside, and the order saves on release. Flagged to dos
+ * always list first and checked-off ones last, so a row moves among the rows of its own kind.
+ */
+function useRowDrag(store: TodoStore, todos: Todo[], card: React.RefObject<HTMLElement | null>) {
+  const [drag, setDrag] = useState<{ id: string; grab: number; order: string[]; y: number } | null>(null);
+  const rows = useRef(new Map<string, HTMLDivElement>());
+  const press = useRef<{ x: number; y: number; timer?: number; start: () => void; finger: boolean } | null>(null);
+  const dragging = useRef(false);
+  const justDragged = useRef(false);
+  const kind = (t: Todo) => (t.is_done ? 2 : t.is_priority ? 0 : 1);
+  const byId = new Map(todos.map((t) => [t.id, t]));
+  const ordered = drag ? drag.order.flatMap((id) => (byId.has(id) ? [byId.get(id)!] : [])) : todos;
+  const cardTop = () => (card.current ? card.current.getBoundingClientRect().top + window.scrollY : 0);
+
+  // Keep the lifted row under the pointer.
+  useLayoutEffect(() => {
+    if (!drag) return;
+    const el = rows.current.get(drag.id);
+    if (el) el.style.transform = `translateY(${drag.y - drag.grab - cardTop() - el.offsetTop}px)`;
+  });
+
+  useEffect(() => {
+    document.body.classList.toggle("is-sorting", !!drag);
+  }, [drag]);
+
+  // The other rows slide out of the way as the lifted one passes them.
+  const tops = useRef(new Map<string, number>());
+  const dragOrder = drag?.order;
+  const draggingId = drag?.id;
+  useLayoutEffect(() => {
+    if (!dragOrder) {
+      tops.current.clear();
+      return;
+    }
+    rows.current.forEach((el, id) => {
+      const top = el.offsetTop;
+      const was = tops.current.get(id);
+      tops.current.set(id, top);
+      if (id !== draggingId && was !== undefined && was !== top && !calm()) {
+        el.animate([{ transform: `translateY(${was - top}px)` }, { transform: "none" }], { duration: 200, easing: EASE });
+      }
+    });
+  }, [dragOrder, draggingId]);
+
+  // While a finger is dragging a row, the page mustn't scroll underneath it.
+  useEffect(() => {
+    const stop = (e: TouchEvent) => dragging.current && e.preventDefault();
+    document.addEventListener("touchmove", stop, { passive: false });
+    return () => document.removeEventListener("touchmove", stop);
+  }, []);
+
+  function cancelPress() {
+    if (press.current?.timer) window.clearTimeout(press.current.timer);
+    press.current = null;
+  }
+
+  function move(pageY: number) {
+    setDrag((d) => {
+      if (!d) return d;
+      const el = rows.current.get(d.id);
+      const me = byId.get(d.id);
+      if (!el || !me) return d;
+      const center = pageY - d.grab + el.offsetHeight / 2 - cardTop();
+      // Only rows of the same kind trade places.
+      const same = d.order.filter((id) => id !== d.id && byId.get(id) && kind(byId.get(id)!) === kind(me));
+      const index = same.filter((id) => {
+        const r = rows.current.get(id);
+        return !!r && r.offsetTop + r.offsetHeight / 2 < center;
+      }).length;
+      const group = [...same.slice(0, index), d.id, ...same.slice(index)];
+      let g = 0;
+      const order = d.order.map((id) => (byId.get(id) && kind(byId.get(id)!) === kind(me) ? group[g++] : id));
+      return { ...d, y: pageY, order: order.join() === d.order.join() ? d.order : order };
+    });
+  }
+
+  function finish() {
+    cancelPress();
+    if (!dragging.current) return;
+    dragging.current = false;
+    // The release also counts as a click on the row; don't open its options.
+    justDragged.current = true;
+    window.setTimeout(() => (justDragged.current = false), 60);
+    if (!drag) return;
+    const el = rows.current.get(drag.id);
+    if (el) {
+      const held = new DOMMatrixReadOnly(getComputedStyle(el).transform).m42;
+      el.style.transform = "";
+      if (held && !calm()) el.animate([{ transform: `translateY(${held}px)` }, { transform: "none" }], { duration: 220, easing: EASE });
+    }
+    if (drag.order.join() !== todos.map((t) => t.id).join()) store.reorderTodos(drag.order);
+    setDrag(null);
+  }
+
+  return {
+    todos: ordered,
+    row: (todo: Todo): RowDrag => ({
+      canDrag: !todo.is_done && todos.filter((t) => kind(t) === kind(todo)).length > 1,
+      ref: (el) => {
+        if (el) rows.current.set(todo.id, el);
+        else rows.current.delete(todo.id);
+      },
+      handlers: {
+        "data-lifted": drag?.id === todo.id ? "" : undefined,
+        onPointerDown(e) {
+          // Checked-off rows stay put, and the check and quick buttons are just buttons.
+          if (e.button !== 0 || todo.is_done || (e.target as Element).closest(".check, .row__btn, .text-btn, input")) return;
+          if (todos.filter((t) => kind(t) === kind(todo)).length < 2) return;
+          const target = e.currentTarget;
+          const { pointerId, clientX: x, clientY: y } = e;
+          const start = () => {
+            const el = rows.current.get(todo.id);
+            if (!el) return;
+            target.setPointerCapture(pointerId);
+            dragging.current = true;
+            navigator.vibrate?.(10);
+            const pageY = (press.current?.y ?? y) + window.scrollY;
+            setDrag({ id: todo.id, grab: pageY - cardTop() - el.offsetTop, order: todos.map((t) => t.id), y: pageY });
+          };
+          const finger = e.pointerType === "touch";
+          // The handle lifts at once; anywhere else on the row, a finger holds first so scrolling still works.
+          if (finger && (e.target as Element).closest(".row__grip")) {
+            press.current = { x, y, start, finger };
+            start();
+            return;
+          }
+          press.current = { x, y, start, finger, timer: finger ? window.setTimeout(start, 350) : undefined };
+        },
+        onPointerMove(e) {
+          const p = press.current;
+          if (p && !dragging.current) {
+            const moved = Math.hypot(e.clientX - p.x, e.clientY - p.y);
+            // A finger that moves early is scrolling; a mouse that moves is dragging.
+            if (p.finger && moved > 8) cancelPress();
+            else if (!p.finger && moved > 6) p.start();
+            return;
+          }
+          if (!dragging.current) return;
+          if (e.clientY < 60) window.scrollBy(0, -12);
+          else if (e.clientY > window.innerHeight - 60) window.scrollBy(0, 12);
+          move(e.clientY + window.scrollY);
+        },
+        onPointerUp: finish,
+        onPointerCancel: finish,
+        onContextMenu(e) {
+          if (press.current || dragging.current) e.preventDefault();
+        },
+        onClickCapture(e) {
+          if (justDragged.current) {
+            e.preventDefault();
+            e.stopPropagation();
+          }
+        },
+      } as Partial<React.HTMLAttributes<HTMLDivElement>>,
+    }),
+  };
 }
 
 /** Signing out on purpose. Inside the sprig Mac app, also tells the app, which otherwise signs the page back in. */
@@ -799,6 +972,7 @@ function TaskRow({
   overdueOn,
   saved = false,
   savedFor,
+  drag,
 }: {
   todo: Todo;
   section: Section;
@@ -811,9 +985,11 @@ function TaskRow({
   saved?: boolean;
   /** For rows in the future card: the day it's saved for. */
   savedFor?: string;
+  /** Lets the row be dragged to a new spot in its section. */
+  drag?: RowDrag;
 }) {
   const [bursts, setBursts] = useState(0);
-  const rowEl = useRef<HTMLDivElement>(null);
+  const rowEl = useRef<HTMLDivElement | null>(null);
 
   // Slips away first, then the rows below close the gap.
   function remove() {
@@ -838,7 +1014,18 @@ function TaskRow({
   const upcoming = !!todo.remind_at && Date.parse(todo.remind_at) > Date.now();
 
   return (
-    <div className={`row${todo.is_done ? " is-done" : ""}${(overdueOn || saved) && !todo.is_done ? " row--later" : ""}`} data-row={todo.id} ref={rowEl}>
+    <div className={`row${todo.is_done ? " is-done" : ""}${(overdueOn || saved) && !todo.is_done ? " row--later" : ""}`} data-row={todo.id}
+      ref={(el) => {
+        rowEl.current = el;
+        drag?.ref(el);
+      }}
+      {...drag?.handlers}
+    >
+      {drag?.canDrag && (
+        <span className="row__grip" aria-hidden title="drag to move">
+          <svg width="10" height="16" viewBox="0 0 10 16" fill="currentColor"><circle cx="2.5" cy="3" r="1.4" /><circle cx="7.5" cy="3" r="1.4" /><circle cx="2.5" cy="8" r="1.4" /><circle cx="7.5" cy="8" r="1.4" /><circle cx="2.5" cy="13" r="1.4" /><circle cx="7.5" cy="13" r="1.4" /></svg>
+        </span>
+      )}
       <button className="check" key={bursts} onClick={toggleDone} aria-label={todo.is_done ? "mark not done" : "mark done"}>
         <span className={`check__dot${bursts ? " pop" : ""}`}>{todo.is_done && <CheckIcon />}</span>
         {bursts > 0 && <Confetti />}
